@@ -10,7 +10,7 @@
   "train_batch_size": 1,
   "max_epochs": -1,
   "max_steps": 5000,
-  "precision": "16-mixed",
+  "precision": "32-true",
   "seeds": [
     17,
     29,
