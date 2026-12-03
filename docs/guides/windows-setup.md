@@ -30,6 +30,37 @@ El archivo `uv.lock` fija las dependencias para Windows x64 y Python 3.11, entre
 
 ## Reproducir una corrida
 
-Conserva la revisión de Git, el lockfile, los JSON de configuración y la carpeta de resultados. El registro guarda versiones de Python, paquetes, CUDA y controlador, GPU, semilla, huellas de datos y configuración, tiempos y memoria. Después del preflight de los cuatro modelos, archiva el entorno aceptado con esas evidencias. El flujo suministrado es nativo de Windows. Una imagen Docker requeriría su propia validación de CUDA y del sistema operativo antes de usarla para reproducir resultados.
+Conserva la revisión de Git, el lockfile, los JSON de configuración y la carpeta de resultados. El registro guarda versiones de Python, paquetes, CUDA y controlador, GPU, semilla, huellas de datos y configuración, tiempos y memoria. Después del preflight de los cuatro modelos, archiva el entorno aceptado con esas evidencias. El estudio de diciembre de 2026 usó Python 3.11.18, PyTorch 2.6.0+cu124, Anomalib 2.6.2, Lightning 2.6.6 y el controlador NVIDIA 610.88. El flujo suministrado es nativo de Windows. Una imagen Docker requeriría su propia validación de CUDA y del sistema operativo antes de usarla para reproducir resultados.
 
 En otra sesión vuelve a la raíz del clon y ejecuta `uv run --locked jupyter lab`. Reinicia el kernel al cambiar de arquitectura o después de un error de memoria. Evita abrir dos entrenamientos en la misma GPU.
+
+## Ejecutar por SSH sin Jupyter
+
+Por SSH no hay escritorio: `notepad` y las ventanas de `matplotlib` se quedan colgados. Escribe el `.env` desde la consola, sin BOM:
+
+```powershell
+[IO.File]::WriteAllText("$PWD\.env", "ROBOFLOW_API_KEY=...`nROBOFLOW_WORKSPACE=...`nROBOFLOW_PROJECT=...`nROBOFLOW_VERSION=...`n")
+```
+
+El `tar` de Windows no abre `.tar.xz`. Descomprime MVTec AD con el Python del proyecto:
+
+```powershell
+uv run --locked python -c "import tarfile; tarfile.open('bottle.tar.xz').extractall('data/benchmarks/mvtec-ad')"
+```
+
+IPython ejecuta un cuaderno completo desde la terminal: `uv run --locked ipython notebooks\00-environment.ipynb`. Un proceso lanzado directamente desde la sesión SSH muere al cortarse la conexión. Si lo creas con WMI, queda fuera de la sesión y sigue corriendo. La salida va a un log:
+
+```powershell
+$repo = (Get-Location).Path
+$uv = (Get-Command uv).Source
+$nb = "notebooks\models\patchcore\run.ipynb"
+$log = "$repo\artifacts\logs\patchcore.log"
+New-Item -ItemType Directory -Force "$repo\artifacts\logs" | Out-Null
+$cmd = "cmd /c set PYTHONUNBUFFERED=1&& set PYTHONUTF8=1&& set MPLBACKEND=Agg&& `"$uv`" run --locked ipython `"$nb`" > `"$log`" 2>&1"
+Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine=$cmd; CurrentDirectory=$repo}
+Get-Content $log -Wait -Tail 20 -Encoding UTF8
+```
+
+`Ctrl+C` solo deja de mostrar el log. `Get-Process python` indica si el proceso sigue vivo. Define `$repo` y `$uv` en cada consola nueva: si quedan vacíos, el proceso termina al instante sin crear el log.
+
+Para encadenar varias corridas sin editar los cuadernos del repositorio, copia cada `run.ipynb` a `artifacts\nb\` con la etapa y la semilla reemplazadas. Después une los comandos con `&` en un solo `cmd /c`, para que corran una detrás de otra. Desactiva la suspensión de la estación (`powercfg /change standby-timeout-ac 0`) antes de entrenamientos largos.

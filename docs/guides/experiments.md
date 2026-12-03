@@ -11,9 +11,9 @@ Abre `notebooks/models/<model>/run.ipynb`, selecciona la etapa y la semilla, y e
 | `patchcore` | Banco de memoria con normales reales | WRN50-2, capas 2 y 3, coreset 0,10, FP32, 256 × 256. Registra los bytes del banco. Si hace falta, reduce el coreset y repite el preflight. |
 | `efficientad-s` | Docente, alumno y autocodificador | Variante pequeña, lote 1, 256 × 256. Imagenette cumple su papel auxiliar en el método original. Presupuesto inicial de 70 000 pasos. |
 | `draem-ref` | Reconstrucción y discriminación | Lote 1, 256 × 256, normales reales y síntesis procedural DTD. Presupuesto inicial de 700 épocas. |
-| `dinomaly` | Reconstrucción de características DINOv2 | ViT-Base/14 con registros, lote 1, redimensionado a 448 y recorte central de 392, 5 000 pasos. Pesos maestros FP32 y operaciones compatibles en FP16 mediante Lightning. |
+| `dinomaly` | Reconstrucción de características DINOv2 | ViT-Base/14 con registros, lote 1, redimensionado a 448 y recorte central de 392, 5 000 pasos, FP32. |
 
-En el paquete de Anomalib 2.6.2, el constructor de Dinomaly convierte el modelo a BF16 cuando su argumento interno es `float16`. Por eso la configuración conserva `params.precision = "float32"` y selecciona `precision = "16-mixed"` en el entrenador. Si Base falla o deja poco margen, guarda el registro, cambia exclusivamente `encoder_name` a `vit_small_patch14_reg4_dinov2` y repite E0 tras reiniciar el kernel. Congela el encoder antes de las corridas definitivas. [Distribución de referencia](https://pypi.org/project/anomalib/2.6.2/)
+En el paquete de Anomalib 2.6.2, el constructor de Dinomaly convierte el modelo a BF16 cuando su argumento interno es `float16`. Por eso la configuración conserva `params.precision = "float32"`. El entrenador usa `precision = "32-true"`: con `"16-mixed"`, el benchmark de *bottle* terminó con pérdida `nan` y puntuaciones no finitas, mientras que en FP32 aprobó con 2,1 GiB de memoria reservada ([informe](../reports/2026-12-baseline-results.md)). Si Base falla o deja poco margen, guarda el registro, cambia exclusivamente `encoder_name` a `vit_small_patch14_reg4_dinov2` y repite E0 tras reiniciar el kernel. Congela el encoder antes de las corridas definitivas. [Distribución de referencia](https://pypi.org/project/anomalib/2.6.2/)
 
 ### E0 y nivel A. Factibilidad y referencia pública
 
@@ -23,7 +23,7 @@ En el paquete de Anomalib 2.6.2, el constructor de Dinomaly convierte el modelo 
 
 ### E1 y E6. Baselines reales y evaluación final
 
-1. Congela los datos con el [procedimiento de auditoría](dataset.md). Para cada modelo ejecuta `baseline` con 17, 29 y 43. Entrena con normales de TRAIN. Usa el último estado del presupuesto elegido. El umbral de imagen maximiza F1 en VAL; en empates, elige el umbral más bajo. Conserva `weights.pt`, `threshold.json`, las predicciones de VAL y el registro.
+1. Congela los datos con el [procedimiento de auditoría](dataset.md). Para cada modelo ejecuta `baseline` con las semillas de su JSON: 17, 29 y 43, salvo DRAEM-Ref, que usa 17, 43 y 61 porque la semilla 29 divergió a `nan` en dos intentos. Una semilla de reemplazo se fija antes de ver sus resultados y obliga a repetir el preflight y el benchmark de ese modelo. Entrena con normales de TRAIN. Usa el último estado del presupuesto elegido. El umbral de imagen maximiza F1 en VAL; en empates, elige el umbral más bajo. Conserva `weights.pt`, `threshold.json`, las predicciones de VAL y el registro.
 2. Abre `notebooks/evaluation/01-final-test.ipynb`. Revisa la tabla y coloca en `selected_runs` los doce identificadores definitivos. El cuaderno congela la selección, los pesos, umbrales y metadatos antes de calcular métricas sobre el único TEST real. Un reinicio retoma la misma selección y omite las evaluaciones ya terminadas.
 3. Abre `02-report.ipynb`. Obtendrás métricas por corrida, media, desviación estándar muestral e intervalo t del 95 % por arquitectura sobre tres semillas. La galería muestra hasta cuatro errores por corrida. Interpreta el tamaño de muestra y examina los casos con falsos positivos y falsos negativos; una media por sí sola es insuficiente.
 

@@ -857,17 +857,17 @@ TRAIN contiene solo normales reales; VAL, normales y defectuosas reales para fij
 \toprule
 Subconjunto & Normales & Defectuosas & Grupos \\
 \midrule
-TRAIN & \pendiente{N} & 0 & \pendiente{N} \\
-VAL & \pendiente{N} & \pendiente{N} & \pendiente{N} \\
-TEST & \pendiente{N} & \pendiente{N} & \pendiente{N} \\
+TRAIN & 85 & 563 (no usadas en el ajuste) & 648 \\
+VAL & 15 & 98 & 113 \\
+TEST & 12 & 75 & 87 \\
 \bottomrule
 \end{tabularx}
-\nota{Conteos verificados contra el manifiesto de grupos de la versión 1.0.}
+\nota{Versión 4 de Roboflow, congelada con huella \texttt{b69ff276}. Cada grupo corresponde a una imagen de origen; las sesiones de captura se reparten entre subconjuntos (sección \ref{sec:limitaciones}).}
 \end{table}
 
 \section{Configuración de las arquitecturas}
 
-Las implementaciones provienen de Anomalib \cite{akcay2022}, sobre PyTorch \cite{paszke2019}. Cada arquitectura usa su resolución nativa, porque forzar una resolución única podría perjudicar selectivamente a un método; una resolución común queda solo como ablación secundaria \cite{paez2026}. La configuración inicial se detalla en el Apéndice A. Dinomaly parte de un codificador ViT-Base con lote 1 en precisión de punto flotante de 16 bits (FP16); su protocolo original usa una GPU de 24 GB \cite{guo2025supp}, por lo que su variante final se fijará tras el preflight: \pendiente{ViT-Base o ViT-Small}.
+Las implementaciones provienen de Anomalib \cite{akcay2022}, sobre PyTorch \cite{paszke2019}. Cada arquitectura usa su resolución nativa, porque forzar una resolución única podría perjudicar selectivamente a un método; una resolución común queda solo como ablación secundaria \cite{paez2026}. La configuración inicial se detalla en el Apéndice A. Dinomaly parte de un codificador ViT-Base con lote 1; su protocolo original usa una GPU de 24 GB \cite{guo2025supp}, por lo que su variante final se fijó tras el preflight. Se conservó ViT-Base, que reservó 2,1 GB de memoria, pero se entrenó en precisión de punto flotante de 32 bits (FP32): con precisión mixta de 16 bits (FP16) la pérdida divergió a valores no numéricos en la referencia pública. DRAEM usa las semillas 17, 43 y 61 en lugar de 17, 29 y 43, porque la semilla 29 divergió de forma reproducible (capítulo 3).
 
 Si el equipo impide ejecutar una configuración, se aplican, en orden, estas exclusiones: reducir el \textit{coreset} de PatchCore; pasar Dinomaly a ViT-Small y, si tampoco cabe, excluirlo y reportarlo; y omitir primero DRAEM-Mixto y E7. Toda modificación se nombra como variante y nunca se presenta como la línea base original \cite{paez2026}.
 
@@ -954,7 +954,7 @@ P5 Tiempo & El percentil 95 del tiempo total por imagen, de carga a visualizaci�
 
 \section{Especificaciones del entorno experimental}
 
-El equipo de referencia es una NVIDIA GeForce RTX 2080 Ti de 11 GB con un Intel Core i9-10850K y 16 GB de memoria de acceso aleatorio (RAM) \cite{paez2026}. El entorno parte de PyTorch 2.6.0 y Anomalib 2.6.2 y se congelará tras la prueba de humo con contenedor Docker \cite{merkel2014}: versiones finales \pendiente{versiones} y registros de la prueba de humo \pendiente{registros}. Las reglas de ejecución, el registro del preflight y los criterios de aceptación de la etapa de arquitecturas se detallan en el Apéndice A. Cada resultado registrará configuración, semilla y versiones \cite{pineau2021}, y los modelos finales se documentarán con fichas de modelo \cite{mitchell2019}.
+El equipo de referencia es una NVIDIA GeForce RTX 2080 Ti de 11 GB con un Intel Core i9-10850K y 16 GB de memoria de acceso aleatorio (RAM) \cite{paez2026}. El entorno parte de PyTorch 2.6.0 y Anomalib 2.6.2 y se congelará tras la prueba de humo con contenedor Docker \cite{merkel2014}: versiones finales Python 3.11.18, PyTorch 2.6.0+cu124, Anomalib 2.6.2 y Lightning 2.6.6 con el controlador NVIDIA 610.88, fijadas en el archivo \texttt{uv.lock} en lugar de una imagen Docker; los registros de la prueba de humo están en el repositorio del proyecto. Las reglas de ejecución, el registro del preflight y los criterios de aceptación de la etapa de arquitecturas se detallan en el Apéndice A. Cada resultado registrará configuración, semilla y versiones \cite{pineau2021}, y los modelos finales se documentarán con fichas de modelo \cite{mitchell2019}.
 
 \section{Consideraciones éticas y legales}
 
@@ -982,15 +982,94 @@ Estas condiciones son distintas de las licencias de los recursos de referencia. 
 % ============================ CAPÍTULO 3 =============================
 \capitulo{Resultados y análisis}
 
-\resaltar{(Máximo 3000 palabras para el capítulo 3)}
+Este capítulo presenta los resultados de E0 (factibilidad y referencia pública), E1 (líneas base) y E6 (eficiencia). Todas las corridas se ejecutaron entre el 1 y el 3 de diciembre de 2026 en el equipo de referencia. Los registros de cada corrida y las tablas agregadas se conservan en el repositorio del proyecto; el conjunto congelado se identifica por la huella \texttt{b69ff276}.
 
-Recuerde que tanto los gráficos como las tablas completan el texto y ayudan a una comprensión rápida y exacta de los resultados. Su función es clarificar la información y poner énfasis en los datos más significativos, para establecer relaciones y resumir el material de los hallazgos.
+\section{Factibilidad y referencia pública (E0)}
 
-Sobre la publicación de los datos, \resaltar{se debe de tener cuidado al publicarlos en el documento ya que estos pueden ser personales, sensibles}, en estos casos, se recomienda que sean datos agregados, es decir, un conjunto de información recopilada con base a promedios o resumen de un grupo de datos individuales, también se recomienda utilizar técnicas para anonimizar datos con el fin de que se salvaguarde datos de identidad o información sensible.
+Las cuatro arquitecturas aprobaron el preflight y ejecutaron ajuste e inferencia con un pico de memoria reservada de 0,45 a 3,04 GB, muy por debajo del techo operativo de 9,5 GB. En la referencia pública (MVTec AD, categoría \textit{bottle}) se obtuvieron los valores de la Tabla \ref{tab:benchmark}. El reparto reservó una de cada diez imágenes normales de entrenamiento para calibrar el umbral, por lo que no es idéntico al de los artículos originales.
 
-\begin{destacado}
-En el caso que sea un proyecto inter/multidisciplinario deberá presentar los datos más representativos a nivel global del proyecto y a nivel específico (los resultados relacionados al aporte de su carrera).
-\end{destacado}
+\begin{table}[H]
+\singlespacing\setlength{\parindent}{0pt}\setlength{\RaggedRightParindent}{0pt}
+\caption{Resultados en la referencia pública MVTec AD \textit{bottle}}
+\label{tab:benchmark}
+\begin{tabularx}{\textwidth}{@{}>{\RaggedRight\arraybackslash}X>{\centering\arraybackslash}p{1.8cm}>{\centering\arraybackslash}p{1.8cm}>{\centering\arraybackslash}p{1.8cm}>{\centering\arraybackslash}p{1.8cm}@{}}
+\toprule
+Arquitectura & I-AUROC & P-AUROC & AU-PRO & P-AP \\
+\midrule
+PatchCore & 1,000 & 0,985 & 0,944 & 0,770 \\
+EfficientAD-S & 1,000 & 0,985 & 0,950 & 0,828 \\
+Dinomaly (FP32) & 1,000 & 0,991 & 0,968 & 0,866 \\
+DRAEM-Ref, semillas 17/29/43 & 0,765 & 0,932 & 0,828 & 0,531 \\
+DRAEM-Ref, semillas 17/43/61 & 0,944 & 0,928 & 0,818 & 0,495 \\
+\bottomrule
+\end{tabularx}
+\nota{Una corrida por configuración, semilla de ajuste 17. Las dos filas de DRAEM-Ref difieren solo en la lista de semillas del archivo de configuración.}
+\end{table}
+
+PatchCore reprodujo la referencia publicada para \textit{bottle} con \textit{coreset} del 10\,\%: I-AUROC de 100 frente a 100, P-AUROC de 98,5 frente a 98,6 y PRO de 94,4 frente a 96,1, todas dentro de dos puntos porcentuales. La comparación de EfficientAD-S, DRAEM y Dinomaly con sus tablas por categoría queda pendiente: \pendiente{valores publicados por categoría}. DRAEM-Ref obtuvo un I-AUROC de 0,765 y de 0,944 en dos corridas con la misma semilla de ajuste y la misma configuración de entrenamiento, lo que muestra que su entrenamiento no fue determinista en este equipo.
+
+\section{Líneas base en el conjunto real (E1)}
+
+La Tabla \ref{tab:resultados} resume las métricas en TEST como media y desviación estándar de tres semillas, con el umbral fijado en VAL. TEST contiene 12 imágenes normales y 75 defectuosas; con tan pocas normales, diferencias de milésimas en I-AUROC corresponden a reordenar una o dos imágenes.
+
+\begin{table}[H]
+\singlespacing\setlength{\parindent}{0pt}\setlength{\RaggedRightParindent}{0pt}
+\caption{Métricas de las líneas base en TEST}
+\label{tab:resultados}
+\begin{tabularx}{\textwidth}{@{}>{\RaggedRight\arraybackslash}X>{\centering\arraybackslash}p{2.1cm}>{\centering\arraybackslash}p{2.1cm}>{\centering\arraybackslash}p{2.1cm}>{\centering\arraybackslash}p{2.1cm}>{\centering\arraybackslash}p{2.1cm}@{}}
+\toprule
+Arquitectura & I-AUROC & F1 & P-AUROC & P-AP & AU-PRO \\
+\midrule
+Dinomaly & 0,997 $\pm$ 0,001 & 0,985 $\pm$ 0,004 & 0,820 $\pm$ 0,001 & 0,113 $\pm$ 0,002 & 0,283 $\pm$ 0,005 \\
+EfficientAD-S & 0,996 $\pm$ 0,002 & 0,980 $\pm$ 0,007 & 0,756 $\pm$ 0,012 & 0,038 $\pm$ 0,010 & 0,336 $\pm$ 0,028 \\
+PatchCore & 0,987 $\pm$ 0,003 & 0,970 $\pm$ 0,004 & 0,704 $\pm$ 0,000 & 0,053 $\pm$ 0,000 & 0,194 $\pm$ 0,006 \\
+DRAEM-Ref & 0,959 $\pm$ 0,027 & 0,938 $\pm$ 0,016 & 0,720 $\pm$ 0,063 & 0,032 $\pm$ 0,014 & 0,356 $\pm$ 0,137 \\
+\bottomrule
+\end{tabularx}
+\nota{Semillas 17, 29 y 43; DRAEM-Ref usa 17, 43 y 61. AU-PRO integrado hasta una FPR de 0,30. Ningún defecto quedó fuera del campo común de evaluación.}
+\end{table}
+
+En la detección por imagen, las cuatro arquitecturas separaron bien las tapas defectuosas. Dinomaly y EfficientAD-S quedaron prácticamente empatados y con poca variación entre semillas; PatchCore quedó ligeramente por debajo; DRAEM-Ref obtuvo el valor más bajo y la mayor dispersión, entre 0,940 y 0,990 (Figura \ref{fig:semillas}).
+
+\begin{figure}[H]
+\caption{Variación del I-AUROC entre semillas en TEST}
+\label{fig:semillas}
+\centering
+\includegraphics[width=0.85\textwidth]{figures/image-auroc.png}
+\par\RaggedRight
+\nota{Elaboración propia a partir de las corridas finales.}
+\end{figure}
+
+La localización por píxel fue débil en todas las arquitecturas: P-AP entre 0,03 y 0,11 y AU-PRO entre 0,19 y 0,36, frente a valores de 0,82 a 0,97 en la referencia pública. Los modelos detectaron qué tapas eran defectuosas, pero sus mapas coincidieron poco con las máscaras anotadas, lo que apunta al dominio de tapas más que a la implementación. DRAEM-Ref obtuvo el AU-PRO medio más alto, pero con una desviación de 0,137 (de 0,249 a 0,510 según la semilla), por lo que su localización no fue reproducible con el presupuesto fijado. Las causas de la baja localización se analizarán con la galería de errores: \pendiente{análisis de errores}.
+
+\section{Costo computacional (E6)}
+
+La Tabla \ref{tab:costo} presenta la latencia del modelo en PyTorch con lote 1, sin lectura de disco ni preprocesamiento, y el costo de ajuste por semilla.
+
+\begin{table}[H]
+\singlespacing\setlength{\parindent}{0pt}\setlength{\RaggedRightParindent}{0pt}
+\caption{Latencia, memoria y tiempo de ajuste}
+\label{tab:costo}
+\begin{tabularx}{\textwidth}{@{}>{\RaggedRight\arraybackslash}X>{\centering\arraybackslash}p{1.8cm}>{\centering\arraybackslash}p{1.8cm}>{\centering\arraybackslash}p{2cm}>{\centering\arraybackslash}p{2.6cm}@{}}
+\toprule
+Arquitectura & p50 (ms) & p95 (ms) & Memoria (GB) & Ajuste por semilla \\
+\midrule
+PatchCore & 24,8 & 43,8 & 1,35 & 17 s \\
+EfficientAD-S & 40,9 & 45,1 & 0,45 & 5 h 02 min \\
+Dinomaly & 42,7 & 51,8 & 2,10 & 23 min \\
+DRAEM-Ref & 72,1 & 84,3 & 3,04 & 3 h 58 min \\
+\bottomrule
+\end{tabularx}
+\nota{Memoria reservada máxima durante el ajuste. EfficientAD-S: 70\,000 pasos; Dinomaly: 5\,000 pasos; DRAEM-Ref: 700 épocas (59\,500 pasos).}
+\end{table}
+
+\section{Desviaciones y limitaciones}
+\label{sec:limitaciones}
+
+Se registraron cuatro desviaciones respecto del protocolo. Primera, Dinomaly se entrenó en FP32, porque con precisión mixta FP16 la pérdida divergió en la referencia pública. Segunda, DRAEM-Ref usó la semilla 61 en lugar de la 29: esta divergió a valores no numéricos en dos intentos independientes, mientras que las semillas 17 y 43 convergieron. La semilla de reemplazo se fijó antes de observar sus resultados, y se repitieron el preflight, la referencia pública y las tres semillas de DRAEM. Tercera, el entorno se congeló con un archivo de bloqueo y no con una imagen Docker. Cuarta, la partición conservó la división de la versión 4 de Roboflow, con un grupo por imagen de origen.
+
+Esta última decisión limita la validez interna. Las sesiones de captura se reparten entre subconjuntos: la del 12/07/2024 aparece en TRAIN, VAL y TEST, y todas las imágenes normales de VAL y TEST provienen de ella. Los resultados pueden ser optimistas frente a una sesión nueva. Por la misma razón, el análisis de robustez por grupo (E7) no aporta información con la agrupación actual y debe repetirse agrupando por fecha de captura. Además, la etiqueta normal se derivó de la ausencia de anotaciones de defecto, sin una segunda revisión independiente.
+
 
 % ============================ CAPÍTULO 4 =============================
 \capitulo{Conclusiones y recomendaciones}
@@ -1208,7 +1287,7 @@ Arquitectura & Configuración inicial & Acción si excede recursos \\
 PatchCore & Extractor Wide ResNet-50-2, capas 2 y 3, \textit{coreset} 0,10, FP32; solo normales reales & Reducir el \textit{coreset}; después, extractor más ligero \\
 EfficientAD-S & Variante S, lote de entrenamiento 1; profesor--estudiante y autocodificador sin cambios & Mantener S; revisar entrada y entorno \\
 DRAEM & Configuración de referencia de Anomalib con su síntesis interna & Reducir lote o resolución sin alterar la síntesis \\
-Dinomaly & Codificador DINOv2-R ViT-Base/14, lote 1, FP16 & Usar ViT-Small si no hay margen de memoria \\
+Dinomaly & Codificador DINOv2-R ViT-Base/14, lote 1, FP16 (final: FP32) & Usar ViT-Small si no hay margen de memoria \\
 \bottomrule
 \end{tabularx}
 \nota{Elaborada a partir de \cite{paez2026,akcay2022}. El protocolo original de Dinomaly redimensiona la entrada a $448 \times 448$, la recorta a $392 \times 392$ y usa un decodificador de ocho bloques \cite{guo2025supp}.}
@@ -1235,7 +1314,7 @@ Sistema operativo & Windows \\
 
 \noindent\textbf{Registro del preflight.} Cada arquitectura se prueba sobre una categoría pequeña de MVTec AD y registra: versiones de Python, PyTorch, CUDA, Anomalib y controladores; configuración, tamaño de lote y resolución; pico de memoria; tiempos de ajuste e inferencia; estado aprobado o fallido con su causa; y \textit{hash} de configuración y semilla.
 
-\noindent\textbf{Entorno de \textit{software}.} Entorno exclusivo con punto de partida Python 3.10 o 3.11, PyTorch 2.6.0, Torchvision 0.21.0, ruedas CUDA 12.4 y Anomalib 2.6.2 \cite{paez2026}. Tras la prueba de humo se congelan las versiones y se guardan el archivo de bloqueo, la salida de \texttt{pip freeze} y una imagen de contenedor Docker \cite{merkel2014}. Versiones finales: \pendiente{versiones}.
+\noindent\textbf{Entorno de \textit{software}.} Entorno exclusivo con punto de partida Python 3.10 o 3.11, PyTorch 2.6.0, Torchvision 0.21.0, ruedas CUDA 12.4 y Anomalib 2.6.2 \cite{paez2026}. Tras la prueba de humo se congelan las versiones y se guardan el archivo de bloqueo, la salida de \texttt{pip freeze} y una imagen de contenedor Docker \cite{merkel2014}. Versiones finales: Python 3.11.18, PyTorch 2.6.0+cu124, Torchvision 0.21.0+cu124, Anomalib 2.6.2 y Lightning 2.6.6, fijadas con \texttt{uv.lock}; no se generó imagen Docker.
 
 \noindent\textbf{Criterios de aceptación de la etapa de arquitecturas} \cite{paez2026}:
 \begin{enumerate}[leftmargin=2cm]
