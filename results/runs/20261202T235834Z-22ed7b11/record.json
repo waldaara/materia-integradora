@@ -1,0 +1,48 @@
+{
+  "stage": "benchmark",
+  "seed": 17,
+  "config": {
+    "model": "draem-ref",
+    "params": {},
+    "resize": 256,
+    "crop": null,
+    "train_batch_size": 1,
+    "max_epochs": 700,
+    "max_steps": -1,
+    "precision": "32-true",
+    "seeds": [
+      17,
+      61,
+      43
+    ]
+  },
+  "config_hash": "8f5ac0b968d1eee85a08c98faf18a12cefcb73e5211121b3eae126ec2d1bbf89",
+  "status": "PASS",
+  "lock_hash": "7a2a4b87263a266a35a1ab3db67ccbdc294dbdce52701971e6f38cee120202b2",
+  "python": "3.11.18 (main, Nov 24 2026, 16:57:14) [MSC v.1944 64 bit (AMD64)]",
+  "platform": "Windows-10-10.0.19045-SP0",
+  "packages": {
+    "torch": "2.6.0+cu124",
+    "torchvision": "0.21.0+cu124",
+    "anomalib": "2.6.2",
+    "lightning": "2.6.6",
+    "roboflow": "1.7.3"
+  },
+  "cuda": "12.4",
+  "implementation_hash": "95f8a1b39972f988f750bf8185613e434cc798a26d622832e0c80f49fd6be91b",
+  "git_commit": "8244c43003422179c2b80368cf19f451a0dc116c",
+  "code_modified": false,
+  "gpu": "NVIDIA GeForce RTX 2080 Ti",
+  "driver": "610.88",
+  "dataset": "mvtec-ad/bottle",
+  "dataset_hash": "8d05ad856baaff3bdcd4637bab3c6c2cbbe1ef65c2539e079f8be0605f222dd2",
+  "fit_seconds": 22930.49682889995,
+  "steps": 131600,
+  "smoke_inference_seconds": 0.03069340018555522,
+  "seconds": 22950.751120700035,
+  "peak_reserved_gib": 0.6484375,
+  "peak_allocated_gib": 0.5430917739868164,
+  "run_id": "20261202T235834Z-22ed7b11",
+  "source_record_sha256": "a670bbbbd56079159a4e7192291c92b99b78b0fbe869594af1e1c3ea78006805",
+  "weights_sha256": "e9075c6b6a88776e9cbd95f1a2f3ca36ee8989f471b5e6d144f88cd9e0d8fcb1"
+}

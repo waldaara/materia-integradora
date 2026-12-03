@@ -1,0 +1,48 @@
+{
+  "stage": "baseline",
+  "seed": 29,
+  "config": {
+    "model": "draem-ref",
+    "params": {},
+    "resize": 256,
+    "crop": null,
+    "train_batch_size": 1,
+    "max_epochs": 700,
+    "max_steps": -1,
+    "precision": "32-true",
+    "seeds": [
+      17,
+      29,
+      43
+    ]
+  },
+  "config_hash": "e96822144a9d09858c0cbab707cd19da35fcb5412ca10a363e6893a2f2bfed43",
+  "status": "FAIL",
+  "lock_hash": "7a2a4b87263a266a35a1ab3db67ccbdc294dbdce52701971e6f38cee120202b2",
+  "python": "3.11.18 (main, Nov 24 2026, 16:57:14) [MSC v.1944 64 bit (AMD64)]",
+  "platform": "Windows-10-10.0.19045-SP0",
+  "packages": {
+    "torch": "2.6.0+cu124",
+    "torchvision": "0.21.0+cu124",
+    "anomalib": "2.6.2",
+    "lightning": "2.6.6",
+    "roboflow": "1.7.3"
+  },
+  "cuda": "12.4",
+  "implementation_hash": "95f8a1b39972f988f750bf8185613e434cc798a26d622832e0c80f49fd6be91b",
+  "git_commit": "11adbb70fbd5c97a7d7b68a0c0e33535cdd637cb",
+  "code_modified": false,
+  "gpu": "NVIDIA GeForce RTX 2080 Ti",
+  "driver": "610.88",
+  "dataset_hash": "b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be",
+  "dataset": "roboflow/test-bx6i4/tinplate-lid-dataset-defective/4",
+  "fit_seconds": 14027.816282100044,
+  "steps": 59500,
+  "smoke_inference_seconds": 0.02949140011332929,
+  "error_type": "ValueError",
+  "seconds": 14031.598008100176,
+  "peak_reserved_gib": 3.03515625,
+  "peak_allocated_gib": 2.5490121841430664,
+  "run_id": "20261202T112046Z-ee618917",
+  "source_record_sha256": "d2b9b6ca356b6d9a6e6081c5432b6d4808d7ca80c6d7aaf94afd393bf4e97435"
+}
