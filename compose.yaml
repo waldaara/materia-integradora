@@ -1,0 +1,10 @@
+# Arranca la demo con GPU NVIDIA: docker compose up --build
+services:
+  demo:
+    build: .
+    image: cap-anomaly-demo
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./artifacts/runs:/weights:ro
+    gpus: all

@@ -1,0 +1,7 @@
+# torch==2.6.0 y torchvision==0.21.0 se instalan antes, desde el índice de PyTorch (CUDA o CPU).
+anomalib==2.6.2
+lightning==2.6.6
+timm==1.0.31
+fastapi
+uvicorn[standard]
+python-multipart
