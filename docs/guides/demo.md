@@ -34,8 +34,8 @@ Para usar otra semilla, cambia el identificador de corrida en ese archivo y reco
 Hace falta Docker Desktop con el motor WSL 2. El controlador NVIDIA de la estación ya expone CUDA a WSL. Desde la raíz del clon, en PowerShell:
 
 ```powershell
-git fetch origin
-git switch feat/demo-web
+git switch main
+git pull
 $runs = (Get-Content apps\api\models.json | ConvertFrom-Json).PSObject.Properties.Value
 foreach ($r in $runs) { "{0}  {1}" -f $r, (Test-Path "artifacts\runs\$r\weights.pt") }
 docker compose up --build
