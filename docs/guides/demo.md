@@ -71,11 +71,27 @@ tar -cf demo-weights.tar @files
 docker build --build-arg TORCH_INDEX=https://download.pytorch.org/whl/cpu -t cap-anomaly-demo:cpu .
 ```
 
+La imagen solo se construye una vez, o de nuevo al cambiar el código o `apps/api/models.json`. Desde la raíz del clon, inicia el contenedor en segundo plano:
+
 ```bash
-docker run --rm -p 8000:8000 -v "$PWD/artifacts/runs:/weights:ro" cap-anomaly-demo:cpu
+docker run -d --rm --name cap-demo -p 8000:8000 -v "$PWD/artifacts/runs:/weights:ro" cap-anomaly-demo:cpu
 ```
 
-Abre <http://localhost:8000>. Para guardar los pesos en otra carpeta, cambia la parte izquierda del `-v`, que debe conservar la estructura `<run-id>/weights.pt`. Si un archivo se copió mal, la huella no coincide y la página lo marca como no cargado.
+Para pararlo:
+
+```bash
+docker stop cap-demo
+```
+
+Para ver los logs si algo falla:
+
+```bash
+docker logs -f cap-demo
+```
+
+Como lleva `--rm`, el contenedor se borra al pararlo y el mismo comando lo vuelve a crear. Los pesos quedan en `artifacts/runs`, fuera del contenedor.
+
+Abre <http://localhost:8000> unos 20 s después de iniciarlo. Para guardar los pesos en otra carpeta, cambia la parte izquierda del `-v`, que debe conservar la estructura `<run-id>/weights.pt`. Si un archivo se copió mal, la huella no coincide y la página lo marca como no cargado.
 
 ## Cambiar a otros pesos
 
