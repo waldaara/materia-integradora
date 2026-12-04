@@ -54,7 +54,7 @@ La imagen también funciona con PyTorch para CPU, sin depender de la estación. 
 Solo se necesitan los cuatro `weights.pt` de `apps/api/models.json`, no todas las corridas. Van en la misma ruta que en la estación: `artifacts/runs/<run-id>/weights.pt`, dentro del clon. `artifacts/` está en `.gitignore`, así que nunca entran en Git. Desde la raíz del clon, cambia `<ip-de-la-estación>` y ejecuta:
 
 ```bash
-for r in $(python3 -c "import json;print(' '.join(json.load(open('apps/api/models.json')).values()))"); do mkdir -p artifacts/runs/$r; scp -o User="materia integradora" "<ip-de-la-estación>:materia-integradora/artifacts/runs/$r/weights.pt" artifacts/runs/$r/; done
+for r in $(python3 -c "import json;print(' '.join(json.load(open('apps/api/models.json')).values()))"); do mkdir -p artifacts/runs/$r; scp -o 'User="materia integradora"' "<ip-de-la-estación>:materia-integradora/artifacts/runs/$r/weights.pt" artifacts/runs/$r/; done
 ```
 
 Sin SSH, empaquétalos en la estación y cópialos como prefieras (USB, nube). Después extráelos en la raíz del clon con `tar -xf demo-weights.tar`:
