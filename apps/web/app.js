@@ -35,7 +35,6 @@ function card(item) {
     <dl>
       <dt>Puntuación</dt><dd>${format(item.score)}</dd>
       <dt>Umbral</dt><dd>${format(item.threshold)}</dd>
-      <dt>Área sobre umbral</dt><dd>${(100 * item.mask_ratio).toFixed(1)} %</dd>
       <dt>Inferencia</dt><dd>${item.ms} ms</dd>
       <dt>Corrida</dt><dd title="${item.run_id}">semilla ${item.seed}</dd>
     </dl>`;

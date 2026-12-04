@@ -25,6 +25,8 @@ ROOT = Path(__file__).resolve().parents[3]
 RESULTS_DIR = Path(os.getenv("RESULTS_DIR", ROOT / "results"))
 WEIGHTS_DIR = Path(os.getenv("WEIGHTS_DIR", ROOT / "artifacts" / "runs"))
 SELECTION = Path(os.getenv("MODELS_FILE", ROOT / "apps" / "api" / "models.json"))
+# Fracción de píxeles más altos que forman la máscara cuando la imagen se declara defectuosa.
+MASK_FRACTION = float(os.getenv("MASK_FRACTION", "0.02"))
 DEVICE = torch.device(os.getenv("DEVICE") or ("cuda" if torch.cuda.is_available() else "cpu"))
 
 MODELS = {
@@ -110,10 +112,13 @@ class Detector:
         view = view.clamp(0, 1).permute(1, 2, 0).cpu().numpy()
         amap = output.anomaly_map.float().reshape(1, 1, *output.anomaly_map.shape[-2:])
         amap = F.interpolate(amap, size=view.shape[:2], mode="bilinear", align_corners=False)[0, 0].cpu().numpy()
+        defective = score >= self.threshold
+        # Normalización por imagen: muestra dónde mira más el modelo aunque su mapa esté saturado.
+        level = (amap - amap.min()) / max(float(amap.max() - amap.min()), 1e-12)
+        region = (level >= np.quantile(level, 1 - MASK_FRACTION)) & (level > 0) if defective else np.zeros_like(level, bool)
         return dict(
-            self.info(), score=score, defective=score >= self.threshold,
-            ms=round(1000 * elapsed, 1), heatmap=heatmap(view, amap, self.threshold),
-            mask=mask(view, amap, self.threshold), mask_ratio=float((amap >= self.threshold).mean()),
+            self.info(), score=score, defective=defective, ms=round(1000 * elapsed, 1),
+            heatmap=heatmap(view, level), mask=mask(view, region),
         )
 
 
@@ -123,16 +128,14 @@ def to_data_url(array):
     return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()
 
 
-def heatmap(view, amap, threshold):
-    # Escala relativa al umbral de imagen: 1 equivale a alcanzar el umbral.
-    level = np.clip(amap / threshold if threshold > 0 else amap, 0, 1)
+def heatmap(view, level):
     color = colormaps["jet"](level)[..., :3]
     alpha = (0.6 * level)[..., None]
     return to_data_url(view * (1 - alpha) + color * alpha)
 
 
-def mask(view, amap, threshold):
-    region = (amap >= threshold)[..., None]
+def mask(view, region):
+    region = region[..., None]
     red = np.array([1.0, 0.1, 0.1])
     return to_data_url(np.where(region, 0.45 * view + 0.55 * red, 0.6 * view))
 

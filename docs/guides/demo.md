@@ -25,8 +25,8 @@ Para usar otra semilla, cambia el identificador de corrida en ese archivo y reco
 ## Cómo se interpreta la salida
 
 - **Veredicto.** La tapa es defectuosa si `pred_score` alcanza el umbral de VAL que maximiza F1, igual que en la evaluación.
-- **Mapa de calor.** El mapa crudo del modelo, dividido por el umbral: el rojo intenso indica que el píxel alcanza el umbral de imagen.
-- **Máscara.** Píxeles cuyo valor en el mapa supera el umbral de imagen. Es una aproximación: el estudio no calibró un umbral por píxel, así que la máscara solo orienta dónde mira el modelo.
+- **Mapa de calor.** El mapa del modelo normalizado entre su mínimo y su máximo en cada imagen. Muestra *dónde* mira más el modelo, no *cuánto*: incluso una tapa normal tiene zonas rojas. Se normaliza por imagen porque las escalas crudas varían mucho entre modelos, y el mapa de DRAEM-Ref está casi saturado cerca de 1 en toda la imagen.
+- **Máscara.** Solo aparece si el veredicto es defectuosa. Marca el 2 % de píxeles más altos del mapa normalizado (`MASK_FRACTION`). Es una ayuda visual para la demo: el estudio no calibró un umbral por píxel y las métricas de localización de los cuadernos no usan esta máscara.
 - **Encuadre.** La superposición se dibuja sobre la imagen que ve el modelo, con su redimensionado (256 px, o 448 px y recorte central de 392 px en Dinomaly).
 
 ## Ejecutar en la estación Windows con GPU
@@ -110,4 +110,5 @@ Reemplazar un `weights.pt` dentro de una carpeta existente no sirve: la huella y
 | `WEIGHTS_DIR` | `/weights` en Docker, `artifacts/runs` fuera | Carpeta con `<run-id>/weights.pt` |
 | `RESULTS_DIR` | `results` | Registros y umbrales de las corridas |
 | `MODELS_FILE` | `apps/api/models.json` | Selección de corridas |
+| `MASK_FRACTION` | `0.02` | Fracción de píxeles que forma la máscara |
 | `DEVICE` | `cuda` si está disponible, si no `cpu` | Dispositivo de inferencia |
