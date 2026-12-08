@@ -1,0 +1,24 @@
+# Entrena E8 en orden: preflight, benchmark (solo SuperSimpleNet sin supervisión) y baseline con las tres semillas.
+# Uso desde la raíz del clon: powershell -ExecutionPolicy Bypass -File scripts\run-e8.ps1
+# Cada corrida es un proceso nuevo, como un kernel nuevo. Si una etapa falla, se salta el resto de ese modelo.
+$ErrorActionPreference = "Continue"
+$env:PYTHONUNBUFFERED = "1"; $env:PYTHONUTF8 = "1"; $env:MPLBACKEND = "Agg"
+$models = "unet", "deeplabv3plus", "segformer", "upernet", "supersimplenet-sup", "supersimplenet"
+$logs = "artifacts\logs\e8"
+New-Item -ItemType Directory -Force $logs | Out-Null
+foreach ($model in $models) {
+    $config = Get-Content "configs\models\$model.json" | ConvertFrom-Json
+    $stages = @(@("preflight", $config.seeds[0]))
+    if ($model -eq "supersimplenet") { $stages += , @("benchmark", $config.seeds[0]) }
+    foreach ($seed in $config.seeds) { $stages += , @("baseline", $seed) }
+    foreach ($item in $stages) {
+        $env:RUN_STAGE = $item[0]; $env:RUN_SEED = "$($item[1])"
+        $log = "$logs\$model-$($item[0])-$($item[1]).log"
+        "$(Get-Date -Format s) INICIO $model $($item[0]) $($item[1])" | Add-Content "$logs\progress.log"
+        uv run --locked ipython "notebooks\models\$model\run.ipynb" *> $log
+        $status = if ($LASTEXITCODE -eq 0) { "PASS" } else { "FAIL" }
+        "$(Get-Date -Format s) $status $model $($item[0]) $($item[1])" | Add-Content "$logs\progress.log"
+        if ($status -eq "FAIL") { break }
+    }
+}
+"$(Get-Date -Format s) FIN" | Add-Content "$logs\progress.log"
