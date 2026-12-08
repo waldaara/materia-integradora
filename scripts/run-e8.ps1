@@ -8,7 +8,7 @@ $logs = "artifacts\logs\e8"
 New-Item -ItemType Directory -Force $logs | Out-Null
 foreach ($model in $models) {
     $config = Get-Content "configs\models\$model.json" | ConvertFrom-Json
-    $stages = @(@("preflight", $config.seeds[0]))
+    $stages = @(, @("preflight", $config.seeds[0]))
     if ($model -eq "supersimplenet") { $stages += , @("benchmark", $config.seeds[0]) }
     foreach ($seed in $config.seeds) { $stages += , @("baseline", $seed) }
     foreach ($item in $stages) {
