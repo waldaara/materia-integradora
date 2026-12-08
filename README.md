@@ -9,7 +9,7 @@ Guarda los documentos en PDF o Markdown según su propósito.
 
 ## Reproducir los experimentos
 
-El estudio compara PatchCore, EfficientAD-S, DRAEM y Dinomaly para detectar y localizar defectos en tapas industriales. El flujo comienza con una prueba corta de cada arquitectura en MVTec AD. Después se congelan los modelos y se evalúan sobre las mismas tapas reales.
+El estudio compara PatchCore, EfficientAD-S, DRAEM y Dinomaly para detectar y localizar defectos en tapas industriales. El flujo comienza con una prueba corta de cada arquitectura en MVTec AD. Después se congelan los modelos y se evalúan sobre las mismas tapas reales. Como línea base de comparación, E8 añade SuperSimpleNet sin y con supervisión y cuatro segmentadores supervisados (U-Net, DeepLabV3+, SegFormer y UPerNet) que aprenden también de las tapas defectuosas.
 
 1. [Preparar el equipo Windows](docs/guides/windows-setup.md). Instalar con `uv`, configurar Roboflow y verificar CUDA.
 2. [Preparar los datos](docs/guides/dataset.md). Descargar una versión, revisar máscaras y comprobar las particiones por pieza, lote o sesión.

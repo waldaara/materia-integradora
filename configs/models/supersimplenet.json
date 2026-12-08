@@ -1,0 +1,22 @@
+{
+  "model": "supersimplenet",
+  "params": {
+    "backbone": "wide_resnet50_2.tv_in1k",
+    "layers": [
+      "layer2",
+      "layer3"
+    ],
+    "supervised": false
+  },
+  "resize": 256,
+  "crop": null,
+  "train_batch_size": 32,
+  "max_epochs": 300,
+  "max_steps": -1,
+  "precision": "32-true",
+  "seeds": [
+    17,
+    29,
+    43
+  ]
+}

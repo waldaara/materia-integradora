@@ -7,6 +7,7 @@ dependencies = [
     "lightning", "roboflow>=1.2,<2", "python-dotenv", "pycocotools",
     "jupyterlab>=4,<5", "ipykernel", "numpy", "pandas", "pillow",
     "scikit-learn", "scipy", "matplotlib",
+    "segmentation-models-pytorch==0.6.0",
 ]
 
 [tool.uv]

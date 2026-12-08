@@ -1,6 +1,6 @@
 # Ejecutar y evaluar las arquitecturas
 
-La autoridad metodológica es el [protocolo de selección y evaluación, versión 1.1](../context/architecture-selection-and-evaluation-protocol-v1.1.pdf). Los cuatro cuadernos usan las implementaciones de Anomalib y comparten los cargadores, la calibración y el evaluador. [Modelos de Anomalib](https://anomalib.readthedocs.io/en/latest/markdown/guides/reference/models/image/index.html)
+La autoridad metodológica es el [protocolo de selección y evaluación, versión 1.1](../context/architecture-selection-and-evaluation-protocol-v1.1.pdf). Las cuatro arquitecturas del protocolo usan las implementaciones de Anomalib. La línea base supervisada de E8 añade SuperSimpleNet en sus dos modos y cuatro segmentadores de `segmentation_models_pytorch`. Todos comparten los cargadores, la calibración y el evaluador. [Modelos de Anomalib](https://anomalib.readthedocs.io/en/latest/markdown/guides/reference/models/image/index.html)
 
 ## Una corrida por vez
 
@@ -12,6 +12,12 @@ Abre `notebooks/models/<model>/run.ipynb`, selecciona la etapa y la semilla, y e
 | `efficientad-s` | Docente, alumno y autocodificador | Variante pequeña, lote 1, 256 × 256. Imagenette cumple su papel auxiliar en el método original. Presupuesto inicial de 70 000 pasos. |
 | `draem-ref` | Reconstrucción y discriminación | Lote 1, 256 × 256, normales reales y síntesis procedural DTD. Presupuesto inicial de 700 épocas. |
 | `dinomaly` | Reconstrucción de características DINOv2 | ViT-Base/14 con registros, lote 1, redimensionado a 448 y recorte central de 392, 5 000 pasos, FP32. |
+| `supersimplenet` | Anomalías sintéticas en el espacio de características | E8. WRN50-2 con pesos torchvision V1, capas 2 y 3, lote 32, 300 épocas, 256 × 256. Solo normales. |
+| `supersimplenet-sup` | La misma red con supervisión | E8. Igual que la anterior, pero entrena también con las defectuosas de TRAIN y sus máscaras. |
+| `unet` | Segmentación supervisada | E8. ResNet-34 de ImageNet, lote 8, 50 épocas, 256 × 256, BCE + Dice. |
+| `deeplabv3plus` | Segmentación supervisada | E8. ResNet-50 de ImageNet, lote 8, 50 épocas, 256 × 256, BCE + Dice. |
+| `segformer` | Segmentación supervisada con transformador | E8. MiT-B2 de ImageNet, lote 8, 50 épocas, 256 × 256, BCE + Dice. |
+| `upernet` | Segmentación supervisada | E8. ConvNeXt-Tiny de ImageNet, lote 8, 50 épocas, 256 × 256, BCE + Dice. |
 
 En el paquete de Anomalib 2.6.2, el constructor de Dinomaly convierte el modelo a BF16 cuando su argumento interno es `float16`. Por eso la configuración conserva `params.precision = "float32"`. El entrenador usa `precision = "32-true"`: con `"16-mixed"`, el benchmark de *bottle* terminó con pérdida `nan` y puntuaciones no finitas, mientras que en FP32 aprobó con 2,1 GiB de memoria reservada ([informe](../reports/2026-12-baseline-results.md)). Si Base falla o deja poco margen, guarda el registro, cambia exclusivamente `encoder_name` a `vit_small_patch14_reg4_dinov2` y repite E0 tras reiniciar el kernel. Congela el encoder antes de las corridas definitivas. [Distribución de referencia](https://pypi.org/project/anomalib/2.6.2/)
 
@@ -31,6 +37,18 @@ Las puntuaciones por imagen producen I-AUROC, I-AP, F1, precisión y sensibilida
 
 El evaluador cronometra el modelo PyTorch con lote 1, diez llamadas de calentamiento y sincronización CUDA. La ventana excluye lectura de disco, preprocesamiento en CPU y copia de la entrada. Informa p50, p95 y rendimiento en imágenes/s para ese mismo alcance. El registro de ajuste recoge los picos de memoria asignada y reservada; el TEST toma un nuevo pico de inferencia. Si se ensaya otro motor, registra su nombre y reporta sus medidas por separado.
 
+### E8. Efecto de la supervisión
+
+Este bloque extiende el protocolo 1.1, que solo contempla aprendizaje con normales. Responde si las 563 tapas defectuosas de TRAIN, con sus máscaras, mejoran la detección y la localización frente a las cuatro arquitecturas no supervisadas. Declara la extensión en el informe como tal.
+
+- **SuperSimpleNet en dos modos.** Misma red, misma configuración y mismas semillas; solo cambia `params.supervised`. La diferencia entre ambos aísla el aporte de los defectos reales. La variante sin supervisión sigue el flujo completo: preflight, benchmark y baseline.
+- **Cuatro segmentadores supervisados.** U-Net, DeepLabV3+, SegFormer y UPerNet comparten el entrenamiento: pérdida BCE + Dice sobre la máscara binaria de defecto, AdamW con tasa 1e-4, sin aumento de datos y el estado de la última época. La puntuación de imagen es el máximo del mapa de probabilidad. Así el umbral, I-AUROC y las métricas por píxel se calculan igual que en los modelos de Anomalib.
+- **Resolución.** Todos usan 256 × 256, igual que PatchCore, EfficientAD-S y DRAEM, para que la comparación no mezcle supervisión y resolución. Si se estudia la resolución, cambia `resize` en el JSON y repite el preflight.
+- **Etapas.** Los modelos supervisados pasan de preflight a baseline. El benchmark de MVTec AD no aplica porque su TRAIN no tiene defectos. El preflight usa la misma muestra pública y solo comprueba memoria, ajuste e inferencia.
+- **Evaluación final.** En `01-final-test.ipynb`, `02-report.ipynb` y `04-robustness.ipynb`, cambia `study = "supervision"`. Este estudio congela su propia selección de 18 corridas en `artifacts/final/<hash>/supervision/` y exporta a `results/studies/<hash>/supervision/`. El estudio original de las cuatro arquitecturas queda intacto.
+
+Al añadir E8 cambiaron el código compartido y `uv.lock`. Las evidencias de preflight y benchmark anteriores ya no valen para corridas nuevas de las cuatro arquitecturas originales, pero sus resultados congelados siguen siendo válidos. La evaluación final no vuelve a comprobar las corridas que ya tienen métricas.
+
 ### E2–E5 y E7. Preguntas adicionales
 
 | Bloque | Cuaderno y comparación |
@@ -40,6 +58,7 @@ El evaluador cronometra el modelo PyTorch con lote 1, diez llamadas de calentami
 | E4 | El mismo cuaderno entrena `draem-project` y opcionalmente `draem-mixed`. Todas las variantes ven una anomalía en el 50 % de los pasos, igual que DRAEM-Ref, para que el delta mida el tipo de anomalía y no su cantidad. En la rama del proyecto, la anomalía es un par generado elegido al azar y el objetivo de reconstrucción es su tapa original. En la mixta, la mitad de esas anomalías es procedural y la otra mitad son pares. Congela las corridas y calcula deltas por semilla frente a DRAEM-Ref con el mismo TEST. |
 | E5 | `evaluation/03-ablations.ipynb`. Compara aumento horizontal activado/desactivado usando todas las normales. Documenta por qué la simetría es válida para la cámara. |
 | E7 | `evaluation/04-robustness.ipynb`. Desglosa el TEST ya evaluado por grupo de adquisición, con conteos y errores. Los grupos con ambas clases admiten AUROC. |
+| E8 | `models/supersimplenet*/` y los cuatro segmentadores. Ver la sección anterior. |
 
 Los experimentos de escasez y aumento generan resultados de exploración en VAL. Antes de elevar una variante al análisis final de tesis, registra la hipótesis y congela su propia selección y condiciones de comparación. La generación de imágenes sintéticas se incorpora cuando el equipo entregue los pares revisados.
 
@@ -53,5 +72,7 @@ Son **ejemplos de planificación**, pendientes de medición en la estación. La 
 | Dinomaly tarda 0,5–2 s por paso | 5 000 pasos requieren 0,7–2,8 h de optimización. |
 | DRAEM tarda 0,2–0,8 s por paso y hay 500 normales | 700 épocas con lote 1 requieren 19–78 h de optimización. |
 | PatchCore | Mide extracción y construcción del coreset con conteos crecientes. La selección del banco puede crecer de forma no lineal. |
+| SuperSimpleNet supervisado: 21 pasos por época con lote 32 | 300 épocas son unos 6 300 pasos. Con 0,2–0,5 s por paso, 0,4–0,9 h, más la validación de cada época. Sin supervisión son 3 pasos por época. |
+| Segmentadores: 81 pasos por época con lote 8 | 50 épocas son unos 4 000 pasos. Con 0,05–0,2 s por paso, 0,1–0,25 h por semilla. |
 
 Multiplica el tiempo por semilla por tres para la tabla final. Añade validación, evaluación por píxel y escritura de mapas. Recalcula antes de lanzar DRAEM completo. Si el presupuesto exige cambiar pasos o épocas, documenta el cambio en el JSON antes de congelar, repite el preflight y usa el mismo presupuesto para la referencia y sus variantes.
