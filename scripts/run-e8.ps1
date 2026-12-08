@@ -16,7 +16,9 @@ foreach ($model in $models) {
         $log = "$logs\$model-$($item[0])-$($item[1]).log"
         "$(Get-Date -Format s) INICIO $model $($item[0]) $($item[1])" | Add-Content "$logs\progress.log"
         uv run --locked ipython "notebooks\models\$model\run.ipynb" *> $log
-        $status = if ($LASTEXITCODE -eq 0) { "PASS" } else { "FAIL" }
+        # IPython puede salir con 0 aunque falle una celda: también se busca la traza en el log.
+        $failed = $LASTEXITCODE -ne 0 -or (Select-String -Path $log -Pattern "Traceback" -Quiet)
+        $status = if ($failed) { "FAIL" } else { "PASS" }
         "$(Get-Date -Format s) $status $model $($item[0]) $($item[1])" | Add-Content "$logs\progress.log"
         if ($status -eq "FAIL") { break }
     }
