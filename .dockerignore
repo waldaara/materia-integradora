@@ -2,4 +2,5 @@
 !apps/
 !configs/
 !results/runs/
+!results/studies/
 **/__pycache__
