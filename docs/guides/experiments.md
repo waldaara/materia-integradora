@@ -12,7 +12,7 @@ Abre `notebooks/models/<model>/run.ipynb`, selecciona la etapa y la semilla, y e
 | `efficientad-s` | Docente, alumno y autocodificador | Variante pequeña, lote 1, 256 × 256. Imagenette cumple su papel auxiliar en el método original. Presupuesto inicial de 70 000 pasos. |
 | `draem-ref` | Reconstrucción y discriminación | Lote 1, 256 × 256, normales reales y síntesis procedural DTD. Presupuesto inicial de 700 épocas. |
 | `dinomaly` | Reconstrucción de características DINOv2 | ViT-Base/14 con registros, lote 1, redimensionado a 448 y recorte central de 392, 5 000 pasos, FP32. |
-| `supersimplenet` | Anomalías sintéticas en el espacio de características | E8. WRN50-2 con pesos torchvision V1, capas 2 y 3, lote 32, 300 épocas, 256 × 256. Solo normales. |
+| `supersimplenet` | Anomalías sintéticas en el espacio de características | E8. WRN50-2 con pesos torchvision V1, capas 2 y 3, lote 16, 300 épocas, 256 × 256. Solo normales. Anomalib recomienda lote 32, pero con 32 la variante supervisada llenó los 11 GB y Windows desbordó 5,7 GB a memoria compartida, y la corrida avanzaba muy lento. |
 | `supersimplenet-sup` | La misma red con supervisión | E8. Igual que la anterior, pero entrena también con las defectuosas de TRAIN y sus máscaras. |
 | `unet` | Segmentación supervisada | E8. ResNet-34 de ImageNet, lote 8, 50 épocas, 256 × 256, BCE + Dice. |
 | `deeplabv3plus` | Segmentación supervisada | E8. ResNet-50 de ImageNet, lote 8, 50 épocas, 256 × 256, BCE + Dice. |
@@ -72,7 +72,7 @@ Son **ejemplos de planificación**, pendientes de medición en la estación. La 
 | Dinomaly tarda 0,5–2 s por paso | 5 000 pasos requieren 0,7–2,8 h de optimización. |
 | DRAEM tarda 0,2–0,8 s por paso y hay 500 normales | 700 épocas con lote 1 requieren 19–78 h de optimización. |
 | PatchCore | Mide extracción y construcción del coreset con conteos crecientes. La selección del banco puede crecer de forma no lineal. |
-| SuperSimpleNet supervisado: 21 pasos por época con lote 32 | 300 épocas son unos 6 300 pasos. Con 0,2–0,5 s por paso, 0,4–0,9 h, más la validación de cada época. Sin supervisión son 3 pasos por época. |
+| SuperSimpleNet supervisado: 41 pasos por época con lote 16 | 300 épocas son unos 12 300 pasos. Pendiente de medir; con lote 32 la memoria desbordaba a RAM. Sin supervisión son 6 pasos por época. |
 | Segmentadores: 81 pasos por época con lote 8 | 50 épocas son unos 4 000 pasos. Con 0,05–0,2 s por paso, 0,1–0,25 h por semilla. |
 
 Multiplica el tiempo por semilla por tres para la tabla final. Añade validación, evaluación por píxel y escritura de mapas. Recalcula antes de lanzar DRAEM completo. Si el presupuesto exige cambiar pasos o épocas, documenta el cambio en el JSON antes de congelar, repite el preflight y usa el mismo presupuesto para la referencia y sus variantes.

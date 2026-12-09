@@ -1,12 +1,12 @@
 # Entrena E8 en orden: preflight, benchmark (solo SuperSimpleNet sin supervisión) y baseline con las tres semillas.
-# Uso desde la raíz del clon: powershell -ExecutionPolicy Bypass -File scripts\run-e8.ps1
+# Uso desde la raíz del clon: powershell -ExecutionPolicy Bypass -File scripts\run-e8.ps1 [-Models unet,segformer]
 # Cada corrida es un proceso nuevo, como un kernel nuevo. Si una etapa falla, se salta el resto de ese modelo.
+param([string[]]$Models = @("unet", "deeplabv3plus", "segformer", "upernet", "supersimplenet-sup", "supersimplenet"))
 $ErrorActionPreference = "Continue"
 $env:PYTHONUNBUFFERED = "1"; $env:PYTHONUTF8 = "1"; $env:MPLBACKEND = "Agg"
-$models = "unet", "deeplabv3plus", "segformer", "upernet", "supersimplenet-sup", "supersimplenet"
 $logs = "artifacts\logs\e8"
 New-Item -ItemType Directory -Force $logs | Out-Null
-foreach ($model in $models) {
+foreach ($model in $Models) {
     $config = Get-Content "configs\models\$model.json" | ConvertFrom-Json
     $stages = @(, @("preflight", $config.seeds[0]))
     if ($model -eq "supersimplenet") { $stages += , @("benchmark", $config.seeds[0]) }
