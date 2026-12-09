@@ -1,11 +1,12 @@
-# Demo web de los cuatro modelos
+# Demo web de los diez modelos
 
-La demo recibe una foto de una tapa y la pasa por PatchCore, EfficientAD-S, Dinomaly y DRAEM-Ref en paralelo. Para cada modelo muestra si la tapa es defectuosa, la puntuación frente al umbral y el mapa de anomalías superpuesto a la imagen. Sirve para presentar los modelos; no reemplaza la evaluación de los cuadernos ni reproduce sus métricas.
+La demo recibe una foto de una tapa y la pasa en paralelo por los cinco modelos no supervisados (PatchCore, EfficientAD-S, Dinomaly, DRAEM-Ref y SuperSimpleNet) y los cinco supervisados de E8 (SuperSimpleNet-sup, U-Net, DeepLabV3+, SegFormer y UPerNet). Muestra el veredicto conjunto, el margen de cada modelo frente a su umbral, el mapa de anomalías y la máscara superpuestos a la imagen, y una tabla con las métricas de TEST de cada modelo. Sirve para presentar los modelos; no reemplaza la evaluación de los cuadernos ni reproduce sus métricas.
 
 | Ruta | Contenido |
 | --- | --- |
 | `apps/api/` | API FastAPI que carga los pesos y ejecuta la inferencia |
 | `apps/api/models.json` | Corrida elegida para cada modelo |
+| `results/studies/` | Resúmenes de TEST que la página muestra en la pestaña Modelos |
 | `apps/web/` | Página estática (HTML, CSS y JS sin compilación) que sirve la misma API |
 | `Dockerfile`, `compose.yaml` | Imagen de la demo y arranque con GPU |
 
@@ -19,14 +20,22 @@ La demo recibe una foto de una tapa y la pasa por PatchCore, EfficientAD-S, Dino
 | EfficientAD-S | `20261201T160211Z-6a406e20` | 0,0617 |
 | Dinomaly | `20261201T145236Z-64c03e87` | 0,0649 |
 | DRAEM-Ref | `20261203T062139Z-1f93faa3` | 0,99987 |
+| SuperSimpleNet | `20261209T183650Z-5f5546c2` | 0,301 |
+| SuperSimpleNet-sup | `20261209T022058Z-96080711` | 0,704 |
+| U-Net | `20261208T182838Z-584174a0` | 0,99987 |
+| DeepLabV3+ | `20261208T184457Z-a8b1b218` | 0,954 |
+| SegFormer | `20261208T190502Z-c2cd516e` | 0,825 |
+| UPerNet | `20261208T193545Z-bfdd9187` | 0,924 |
 
 Para usar otra semilla, cambia el identificador de corrida en ese archivo y reconstruye la imagen. La configuración y el umbral salen de `results/runs/<run-id>/`. Los pesos salen de `artifacts/runs/<run-id>/weights.pt` y la API comprueba su SHA-256 contra `weights_sha256` del registro antes de cargarlos.
 
 ## Cómo se interpreta la salida
 
 - **Veredicto.** La tapa es defectuosa si `pred_score` alcanza el umbral de VAL que maximiza F1, igual que en la evaluación.
-- **Mapa de calor.** El mapa del modelo normalizado entre su mínimo y su máximo en cada imagen. Muestra *dónde* mira más el modelo, no *cuánto*: incluso una tapa normal tiene zonas rojas. Se normaliza por imagen porque las escalas crudas varían mucho entre modelos, y el mapa de DRAEM-Ref está casi saturado cerca de 1 en toda la imagen.
-- **Máscara.** Solo aparece si el veredicto es defectuosa. Marca el 2 % de píxeles más altos del mapa normalizado (`MASK_FRACTION`). Es una ayuda visual para la demo: el estudio no calibró un umbral por píxel y las métricas de localización de los cuadernos no usan esta máscara.
+- **Veredicto conjunto.** Cuenta cuántos modelos marcan la tapa como defectuosa, en total y por familia. Es un resumen para la demo, no un ensamble evaluado.
+- **Margen.** Distancia al umbral en órdenes de magnitud, recortada a ±3 en la gráfica: `log10(puntuación / umbral)` en PatchCore, EfficientAD-S y Dinomaly, y el mismo cociente con las odds `p / (1 − p)` en los modelos que puntúan con una probabilidad, porque cerca de 1 el cociente directo apenas cambia. Positivo es defectuosa; cuanto más lejos de cero, más claro el veredicto.
+- **Mapa de calor.** En los segmentadores (U-Net, DeepLabV3+, SegFormer y UPerNet) es la probabilidad de defecto por píxel, sin normalizar. En el resto es el mapa del modelo normalizado entre su mínimo y su máximo en cada imagen: muestra *dónde* mira más el modelo, no *cuánto*, así que incluso una tapa normal tiene zonas cálidas. Se normaliza por imagen porque las escalas crudas varían mucho entre modelos, y el mapa de DRAEM-Ref está casi saturado cerca de 1 en toda la imagen.
+- **Máscara.** Solo aparece si el veredicto es defectuosa. En los segmentadores marca los píxeles con probabilidad de al menos 0,5 (`PIXEL_PROBABILITY`). En el resto marca el 2 % de píxeles más altos del mapa normalizado (`MASK_FRACTION`). En ambos casos es una ayuda visual: el estudio no calibró un umbral por píxel y las métricas de localización de los cuadernos no usan esta máscara.
 - **Encuadre.** La superposición se dibuja sobre la imagen que ve el modelo, con su redimensionado (256 px, o 448 px y recorte central de 392 px en Dinomaly).
 
 ## Ejecutar en la estación Windows con GPU
@@ -41,17 +50,17 @@ foreach ($r in $runs) { "{0}  {1}" -f $r, (Test-Path "artifacts\runs\$r\weights.
 docker compose up --build
 ```
 
-Las cuatro líneas deben mostrar `True`. La primera construcción descarga PyTorch con CUDA 12.4 y los backbones de PatchCore y Dinomaly, así que tarda varios minutos. Después abre <http://localhost:8000>. La línea de estado de la página indica el dispositivo (`cuda`) y si falta algún modelo. `compose.yaml` monta `artifacts\runs` como `/weights` en modo lectura; los pesos nunca entran en la imagen ni en Git.
+Las diez líneas deben mostrar `True`. La primera construcción descarga PyTorch con CUDA 12.4 y los backbones de PatchCore, Dinomaly y SuperSimpleNet, así que tarda varios minutos. Después abre <http://localhost:8000>. La línea de estado de la página indica el dispositivo (`cuda`) y si falta algún modelo. `compose.yaml` monta `artifacts\runs` como `/weights` en modo lectura; los pesos nunca entran en la imagen ni en Git.
 
 Para abrirla desde otro equipo de la red, usa `http://<ip-de-la-estación>:8000` y permite el puerto 8000 en el firewall de Windows.
 
 ## Ejecutar en un equipo sin GPU (por ejemplo, el Mac)
 
-La imagen también funciona con PyTorch para CPU, sin depender de la estación. Cada modelo tarda entre 0,2 y 0,9 s por imagen en un Mac con Apple Silicon. Docker no usa la GPU de Apple.
+La imagen también funciona con PyTorch para CPU, sin depender de la estación. En un Mac con Apple Silicon, cada modelo tarda entre 0,25 y 1,9 s por imagen en CPU y, como corren en paralelo, la página responde en unos 2 s. Docker no usa la GPU de Apple.
 
 ### 1. Copiar los pesos una sola vez
 
-Solo se necesitan los cuatro `weights.pt` de `apps/api/models.json`, no todas las corridas. Van en la misma ruta que en la estación: `artifacts/runs/<run-id>/weights.pt`, dentro del clon. `artifacts/` está en `.gitignore`, así que nunca entran en Git. Desde la raíz del clon, cambia `<ip-de-la-estación>` y ejecuta:
+Solo se necesitan los diez `weights.pt` de `apps/api/models.json` (unos 1,8 GB), no todas las corridas. Si ya copiaste los cuatro originales, el mismo comando copia los seis nuevos. Van en la misma ruta que en la estación: `artifacts/runs/<run-id>/weights.pt`, dentro del clon. `artifacts/` está en `.gitignore`, así que nunca entran en Git. Desde la raíz del clon, cambia `<ip-de-la-estación>` y ejecuta:
 
 ```bash
 for r in $(python3 -c "import json;print(' '.join(json.load(open('apps/api/models.json')).values()))"); do mkdir -p artifacts/runs/$r; scp -o 'User="materia integradora"' "<ip-de-la-estación>:materia-integradora/artifacts/runs/$r/weights.pt" artifacts/runs/$r/; done
@@ -110,5 +119,6 @@ Reemplazar un `weights.pt` dentro de una carpeta existente no sirve: la huella y
 | `WEIGHTS_DIR` | `/weights` en Docker, `artifacts/runs` fuera | Carpeta con `<run-id>/weights.pt` |
 | `RESULTS_DIR` | `results` | Registros y umbrales de las corridas |
 | `MODELS_FILE` | `apps/api/models.json` | Selección de corridas |
-| `MASK_FRACTION` | `0.02` | Fracción de píxeles que forma la máscara |
+| `MASK_FRACTION` | `0.02` | Fracción de píxeles que forma la máscara de los modelos sin mapa calibrado |
+| `PIXEL_PROBABILITY` | `0.5` | Probabilidad por píxel a partir de la cual un segmentador marca defecto |
 | `DEVICE` | `cuda` si está disponible, si no `cpu` | Dispositivo de inferencia |

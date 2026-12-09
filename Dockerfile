@@ -1,4 +1,4 @@
-# Demo web: API FastAPI + frontend estático con los cuatro modelos congelados.
+# Demo web: API FastAPI + frontend estático con los diez modelos congelados.
 # Los pesos no van en la imagen: se montan en /weights (ver docs/guides/demo.md).
 FROM python:3.11-slim
 
@@ -23,6 +23,7 @@ WORKDIR /app/apps/api
 RUN python -m app.warmup
 
 COPY results/runs /app/results/runs
+COPY results/studies /app/results/studies
 COPY apps/web /app/apps/web
 
 EXPOSE 8000

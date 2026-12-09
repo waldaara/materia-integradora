@@ -2,5 +2,11 @@
   "patchcore": "20261201T145039Z-67d86478",
   "efficientad-s": "20261201T160211Z-6a406e20",
   "dinomaly": "20261201T145236Z-64c03e87",
-  "draem-ref": "20261203T062139Z-1f93faa3"
+  "draem-ref": "20261203T062139Z-1f93faa3",
+  "supersimplenet": "20261209T183650Z-5f5546c2",
+  "supersimplenet-sup": "20261209T022058Z-96080711",
+  "unet": "20261208T182838Z-584174a0",
+  "deeplabv3plus": "20261208T184457Z-a8b1b218",
+  "segformer": "20261208T190502Z-c2cd516e",
+  "upernet": "20261208T193545Z-bfdd9187"
 }

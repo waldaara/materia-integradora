@@ -1,6 +1,7 @@
-"""Carga de los cuatro modelos congelados e inferencia sobre una imagen."""
+"""Carga de los modelos congelados e inferencia sobre una imagen."""
 
 import base64
+import csv
 import hashlib
 import io
 import json
@@ -11,35 +12,74 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
+import segmentation_models_pytorch as smp
 import torch
 import torch.nn.functional as F
 from matplotlib import colormaps
 from PIL import Image
 from torchvision import tv_tensors
 from torchvision.transforms.functional import pil_to_tensor
-from torchvision.transforms.v2 import Normalize
+from torchvision.transforms.v2 import Compose, Normalize, Resize
 
-from anomalib.models import Dinomaly, Draem, EfficientAd, Patchcore
+from anomalib.data import InferenceBatch
+from anomalib.models import Dinomaly, Draem, EfficientAd, Patchcore, Supersimplenet
 
 ROOT = Path(__file__).resolve().parents[3]
 RESULTS_DIR = Path(os.getenv("RESULTS_DIR", ROOT / "results"))
 WEIGHTS_DIR = Path(os.getenv("WEIGHTS_DIR", ROOT / "artifacts" / "runs"))
 SELECTION = Path(os.getenv("MODELS_FILE", ROOT / "apps" / "api" / "models.json"))
-# Fracción de píxeles más altos que forman la máscara cuando la imagen se declara defectuosa.
+# Fracción de píxeles más altos que forman la máscara de los modelos sin mapa calibrado.
 MASK_FRACTION = float(os.getenv("MASK_FRACTION", "0.02"))
+# Probabilidad por píxel a partir de la cual un segmentador marca defecto.
+PIXEL_PROBABILITY = float(os.getenv("PIXEL_PROBABILITY", "0.5"))
 DEVICE = torch.device(os.getenv("DEVICE") or ("cuda" if torch.cuda.is_available() else "cpu"))
 
-MODELS = {
-    "patchcore": ("PatchCore", Patchcore),
-    "efficientad-s": ("EfficientAD-S", EfficientAd),
-    "dinomaly": ("Dinomaly", Dinomaly),
-    "draem-ref": ("DRAEM-Ref", Draem),
+SEGMENTERS = {
+    "unet": smp.Unet,
+    "deeplabv3plus": smp.DeepLabV3Plus,
+    "segformer": smp.Segformer,
+    "upernet": smp.UPerNet,
 }
+
+# Nombre visible, clase, si aprende de las defectuosas de TRAIN y una descripción breve.
+MODELS = {
+    "patchcore": ("PatchCore", Patchcore, False, "Banco de memoria de parches de una WRN50 preentrenada."),
+    "efficientad-s": ("EfficientAD-S", EfficientAd, False, "Destilación profesor-alumno con autocodificador."),
+    "dinomaly": ("Dinomaly", Dinomaly, False, "Reconstrucción de rasgos DINOv2 con un ViT."),
+    "draem-ref": ("DRAEM-Ref", Draem, False, "Reconstrucción y segmentación con anomalías sintéticas."),
+    "supersimplenet": ("SuperSimpleNet", Supersimplenet, False, "Anomalías sintéticas en el espacio de rasgos."),
+    "supersimplenet-sup": ("SuperSimpleNet-sup", Supersimplenet, True, "SuperSimpleNet entrenado también con defectos reales y sus máscaras."),
+    "unet": ("U-Net", SEGMENTERS["unet"], True, "Segmentador con codificador ResNet-34."),
+    "deeplabv3plus": ("DeepLabV3+", SEGMENTERS["deeplabv3plus"], True, "Segmentador con codificador ResNet-50 y convoluciones dilatadas."),
+    "segformer": ("SegFormer", SEGMENTERS["segformer"], True, "Segmentador con codificador transformer MiT-B2."),
+    "upernet": ("UPerNet", SEGMENTERS["upernet"], True, "Segmentador con codificador ConvNeXt-T."),
+}
+
+
+class Segmenter(torch.nn.Module):
+    """Mismo módulo que Segmenter en notebooks/shared/experiment.ipynb, solo para inferencia."""
+
+    def __init__(self, architecture, **params):
+        super().__init__()
+        # Los pesos ImageNet se reemplazan por los entrenados: no hace falta descargarlos.
+        params["encoder_weights"] = None
+        self.model = SEGMENTERS[architecture](classes=1, **params)
+
+    def forward(self, images):
+        maps = self.model(images).sigmoid()[:, 0]
+        return InferenceBatch(pred_score=maps.flatten(1).amax(1), anomaly_map=maps)
 
 
 def build_model(cfg):
     """Replica build_model de notebooks/shared/experiment.ipynb sin los datos de entrenamiento."""
-    cls = MODELS[cfg["model"]][1]
+    name = cfg["model"]
+    if name in SEGMENTERS:
+        transform = Compose([
+            Resize((cfg["resize"], cfg["resize"]), antialias=True),
+            Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+        ])
+        return Segmenter(name, **cfg["params"]), transform
+    cls = MODELS[name][1]
     args = {"image_size": (cfg["resize"], cfg["resize"])}
     if cfg["crop"]:
         args["crop_size"] = cfg["crop"]
@@ -60,15 +100,32 @@ def sha256(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def test_metrics(dataset_hash):
+    """Media entre semillas en TEST de cada modelo, leída de los resúmenes de los estudios."""
+    found = {}
+    for summary in sorted((RESULTS_DIR / "studies" / dataset_hash).glob("**/summary.csv")):
+        with summary.open(encoding="utf-8") as stream:
+            for row in csv.DictReader(stream):
+                found.setdefault(row["model"], {})[row["variable"]] = float(row["mean"])
+    keys = ("image_auroc", "f1", "pixel_ap", "au_pro")
+    return {model: {k: values.get(k) for k in keys} for model, values in found.items()}
+
+
 class Detector:
     def __init__(self, name, run_id):
         self.name, self.run_id = name, run_id
-        self.label = MODELS[name][0]
+        self.label, _, self.supervised, self.description = MODELS[name]
         run = RESULTS_DIR / "runs" / run_id
         record = json.loads((run / "record.json").read_text(encoding="utf-8"))
         self.cfg, self.seed = record["config"], record["seed"]
+        self.dataset_hash = record.get("dataset_hash")
         self.threshold = json.loads((run / "threshold.json").read_text())["value"]
         self.expected_sha = record.get("weights_sha256")
+        # Los segmentadores dan probabilidades por píxel; el resto, puntuaciones sin escala común.
+        self.calibrated = name in SEGMENTERS
+        # Estos modelos puntúan con una probabilidad; PatchCore, EfficientAD y Dinomaly, con una distancia.
+        self.probability = name in SEGMENTERS or MODELS[name][1] in (Draem, Supersimplenet)
+        self.metrics = None
         self.model = self.transform = None
         self.error = None
 
@@ -88,7 +145,9 @@ class Detector:
     def info(self):
         return dict(
             name=self.name, label=self.label, run_id=self.run_id, seed=self.seed,
-            threshold=self.threshold, ready=self.model is not None, error=self.error,
+            supervised=self.supervised, description=self.description, threshold=self.threshold,
+            resize=self.cfg["resize"], crop=self.cfg["crop"], calibrated=self.calibrated,
+            metrics=self.metrics, ready=self.model is not None, error=self.error,
         )
 
     @torch.inference_mode()
@@ -113,13 +172,34 @@ class Detector:
         amap = output.anomaly_map.float().reshape(1, 1, *output.anomaly_map.shape[-2:])
         amap = F.interpolate(amap, size=view.shape[:2], mode="bilinear", align_corners=False)[0, 0].cpu().numpy()
         defective = score >= self.threshold
-        # Normalización por imagen: muestra dónde mira más el modelo aunque su mapa esté saturado.
-        level = (amap - amap.min()) / max(float(amap.max() - amap.min()), 1e-12)
-        region = (level >= np.quantile(level, 1 - MASK_FRACTION)) & (level > 0) if defective else np.zeros_like(level, bool)
+        if self.calibrated:
+            # La probabilidad ya está en [0, 1]: se muestra tal cual y la máscara usa un umbral fijo.
+            level = amap.clip(0, 1)
+            region = level >= PIXEL_PROBABILITY
+        else:
+            # Normalización por imagen: muestra dónde mira más el modelo aunque su mapa esté saturado.
+            level = (amap - amap.min()) / max(float(amap.max() - amap.min()), 1e-12)
+            region = (level >= np.quantile(level, 1 - MASK_FRACTION)) & (level > 0)
+        if not defective:
+            region = np.zeros_like(region)
         return dict(
             self.info(), score=score, defective=defective, ms=round(1000 * elapsed, 1),
-            heatmap=heatmap(view, level), mask=mask(view, region),
+            margin=margin(score, self.threshold, self.probability), area=round(100 * float(region.mean()), 2),
+            original=to_data_url(view), heatmap=heatmap(view, level), mask=mask(view, region),
         )
+
+
+def margin(score, threshold, probability):
+    """Distancia al umbral en órdenes de magnitud, comparable entre modelos con escalas distintas.
+
+    Para una probabilidad se comparan sus odds, porque cerca de 1 el cociente directo apenas cambia.
+    """
+    if probability:
+        score, threshold = (float(np.clip(v, 1e-7, 1 - 1e-7)) for v in (score, threshold))
+        return float(np.log10(score / (1 - score)) - np.log10(threshold / (1 - threshold)))
+    if score > 0 and threshold > 0:
+        return float(np.log10(score / threshold))
+    return float(np.sign(score - threshold))
 
 
 def to_data_url(array):
@@ -129,27 +209,33 @@ def to_data_url(array):
 
 
 def heatmap(view, level):
-    color = colormaps["jet"](level)[..., :3]
-    alpha = (0.6 * level)[..., None]
+    color = colormaps["turbo"](level)[..., :3]
+    alpha = (0.65 * level)[..., None]
     return to_data_url(view * (1 - alpha) + color * alpha)
 
 
 def mask(view, region):
     region = region[..., None]
-    red = np.array([1.0, 0.1, 0.1])
-    return to_data_url(np.where(region, 0.45 * view + 0.55 * red, 0.6 * view))
+    red = np.array([1.0, 0.12, 0.12])
+    return to_data_url(np.where(region, 0.4 * view + 0.6 * red, 0.55 * view))
 
 
 class Ensemble:
     def __init__(self):
         selection = json.loads(SELECTION.read_text(encoding="utf-8"))
         self.detectors = [Detector(name, run_id) for name, run_id in selection.items()]
+        hashes = {d.dataset_hash for d in self.detectors if d.dataset_hash}
+        metrics = test_metrics(hashes.pop()) if len(hashes) == 1 else {}
         for detector in self.detectors:
+            detector.metrics = metrics.get(detector.name)
             detector.load()
         self.pool = ThreadPoolExecutor(max_workers=len(self.detectors))
 
     def info(self):
-        return dict(device=str(DEVICE), models=[d.info() for d in self.detectors])
+        return dict(
+            device=str(DEVICE), mask_fraction=MASK_FRACTION, pixel_probability=PIXEL_PROBABILITY,
+            models=[d.info() for d in self.detectors],
+        )
 
     def predict(self, image):
         def run(detector):
