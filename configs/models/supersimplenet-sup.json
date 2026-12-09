@@ -10,7 +10,7 @@
   },
   "resize": 256,
   "crop": null,
-  "train_batch_size": 16,
+  "train_batch_size": 8,
   "max_epochs": 300,
   "max_steps": -1,
   "precision": "32-true",
