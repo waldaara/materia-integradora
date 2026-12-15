@@ -739,11 +739,13 @@ Factibilidad y referencia (E0) & Ejecutadas & Registros de MVTec AD \\
 Líneas base y eficiencia (E1, E6) & Evaluadas & 12 corridas finales \\
 Supervisión (E8) & Evaluada & 18 corridas finales \\
 Robustez por fecha (E7) & Descriptiva & Tres fechas en TEST \\
+Solapamiento a corte fijo & Descriptivo & 12 corridas de E8 en TEST \\
+Diagnóstico de escala de PatchCore & Descriptivo & 3 corridas de E1 en VAL \\
 Escasez, síntesis y aumento (E2--E5) & Planificados & Diseño experimental \\
 Plataforma web & Implementada & Diez configuraciones \\
 \bottomrule
 \end{tabularx}
-\nota{Estado al 14 de diciembre de 2026.}
+\nota{Estado al 15 de diciembre de 2026.}
 \end{table}
 
 \subsection{Hipótesis}
@@ -902,9 +904,15 @@ con $P_n$ y $R_n$ la precisión y la exhaustividad en el $n$-ésimo umbral. El s
 \end{equation}
 donde $C_k$ es la región conexa $k$ y $P_t$ el conjunto de píxeles predichos como anómalos. El AU-PRO integra la curva hasta una tasa de falsos positivos de 0,30 y normaliza por ese límite \cite{bergmann2021}. Se utilizaron ocho vecinos y 65\,536 niveles de puntuación. Para las tapas se proyectaron los mapas por interpolación bilineal y las máscaras originales por vecino más cercano al campo central de $392\times392$ sobre una cuadrícula de $448\times448$. La puntuación por imagen se conservó en la vista nativa de cada modelo.
 
-Se calculó $F_1=2PR/(P+R)$ con precisión $P$ y sensibilidad $R$. La especificidad mide la fracción de normales aceptadas. Se informan la media y la desviación estándar muestral entre semillas. La latencia corresponde a una imagen por lote después de diez llamadas de calentamiento y sincronización de CUDA. Se excluyen lectura, preprocesamiento y transferencia de entrada.
+Se calculó $F_1=2PR/(P+R)$ con precisión $P$ y sensibilidad $R$. La especificidad mide la fracción de normales aceptadas. Para los cuatro segmentadores se añadió un análisis posterior del contorno binario. Se marcó como defecto todo píxel con probabilidad de al menos 0,5, el valor que corresponde a la pérdida de entropía cruzada, sin condicionar a la decisión por imagen. Si $A$ reúne los píxeles predichos y $B$ los anotados en las 87 imágenes del campo común, incluidas las normales, se calcularon el coeficiente de Dice \cite{dice1945} y la intersección sobre la unión, o índice de Jaccard \cite{jaccard1912}:
+\begin{equation}
+  \mathrm{Dice}=\frac{2\,|A\cap B|}{|A|+|B|}, \qquad \mathrm{IoU}=\frac{|A\cap B|}{|A\cup B|}.
+\end{equation}
+Ambos se obtuvieron acumulando los píxeles de todas las imágenes y no como promedio por imagen. Así una imagen con un defecto diminuto no pesa lo mismo que una con una falla extensa. El corte no se ajustó con TEST, por lo que estos valores describen el modelo congelado y no su mejor punto de operación \cite{maierhein2024}. Se informan la media y la desviación estándar muestral entre semillas. La latencia corresponde a una imagen por lote después de diez llamadas de calentamiento y sincronización de CUDA. Se excluyen lectura, preprocesamiento y transferencia de entrada.
 
 En E7 se extrajo la fecha del nombre de cada captura. Para estudiar diferencias de sensibilidad y especificidad, se promedió el acierto de cada modelo por imagen sobre sus tres semillas y se restaron los promedios pareados. Se remuestrearon imágenes con reemplazo dentro de cada clase 10\,000 veces, con semilla 20261214. Los percentiles 2,5 y 97,5 delimitan el intervalo exploratorio \cite{efron1979}. El procedimiento conserva el emparejamiento entre modelos, pero no estima la variabilidad entre piezas ni sesiones independientes.
+
+Para examinar si la resolución de entrada limita la localización de PatchCore se diseñó un diagnóstico en VAL que reutiliza los tres pesos de E1. La vista completa reproduce el ajuste: la imagen se redimensiona a $256\times256$. La vista por ventanas redimensiona a $448\times448$, extrae cuatro ventanas de $256\times256$ con 64 píxeles de solapamiento por eje y promedia las puntuaciones en la intersección. Ambas vistas se evalúan en el mismo campo común con P-AUROC, P-AP y AU-PRO. La decisión por imagen no cambia y TEST no interviene.
 
 \section{Diseño funcional de la plataforma de inspección}
 
@@ -1021,7 +1029,54 @@ U-Net y SegFormer permiten comparar dos formas de localizar defectos con máscar
 
 En SuperSimpleNet la P-AP pasó de 0,065 a 0,316 y el AU-PRO de 0,299 a 0,643. Las actualizaciones se multiplicaron por 7,36 al incluir las defectuosas. El I-AUROC de 1,000 del modo supervisado indica separación del orden de las puntuaciones. Aun así, el umbral fijado en VAL dejó pasar una tapa defectuosa en una de las corridas.
 
-La evaluación del contorno a un umbral fijo requiere los mapas individuales. Para los cuatro segmentadores se definió un análisis complementario con corte de 0,5 sobre el campo común, sin condicionar a la decisión global. Si $A$ reúne los píxeles predichos y $B$ los anotados en las 87 imágenes, la intersección sobre la unión es $\mathrm{IoU}=|A\cap B|/|A\cup B|$ y el coeficiente Dice es $2|A\cap B|/(|A|+|B|)$. Los registros agregados disponibles no contienen los conteos necesarios para calcularlos.
+La Tabla \ref{tab:overlap} resume el solapamiento binario de los cuatro segmentadores con corte de 0,5. El campo común de TEST contiene 179\,083 píxeles de defecto, el 1,34\,\% del total. Con esa prevalencia, marcar todos los píxeles daría una precisión por píxel de 0,013.
+
+\begin{table}[H]
+\singlespacing\setlength{\parindent}{0pt}\setlength{\RaggedRightParindent}{0pt}\small
+\caption{Solapamiento de los segmentadores en TEST con corte de 0,5}
+\label{tab:overlap}
+\begin{tabularx}{\textwidth}{@{}>{\RaggedRight\arraybackslash}X>{\centering\arraybackslash}p{2.5cm}>{\centering\arraybackslash}p{2.5cm}>{\centering\arraybackslash}p{2.5cm}>{\centering\arraybackslash}p{2.5cm}@{}}
+\toprule
+Modelo & Dice & IoU & Precisión & Exhaustividad \\
+\midrule
+U-Net & 0,492 $\pm$ 0,013 & 0,327 $\pm$ 0,012 & 0,439 $\pm$ 0,036 & 0,564 $\pm$ 0,029 \\
+SegFormer & 0,484 $\pm$ 0,002 & 0,319 $\pm$ 0,002 & 0,440 $\pm$ 0,008 & 0,537 $\pm$ 0,007 \\
+DeepLabV3+ & 0,482 $\pm$ 0,004 & 0,318 $\pm$ 0,004 & 0,440 $\pm$ 0,002 & 0,534 $\pm$ 0,010 \\
+UPerNet & 0,477 $\pm$ 0,022 & 0,313 $\pm$ 0,019 & 0,447 $\pm$ 0,090 & 0,535 $\pm$ 0,080 \\
+\bottomrule
+\end{tabularx}
+\nota{Píxeles acumulados de las 87 imágenes de TEST, incluidas las normales, en el campo común de $392\times392$. Precisión y exhaustividad por píxel. Media y desviación estándar muestral de las semillas 17, 29 y 43.}
+\end{table}
+
+Los cuatro modelos quedaron dentro de 0,015 de Dice entre sí, una diferencia comparable a la desviación entre semillas de U-Net (0,013) y menor que la de UPerNet (0,022). El orden no coincide con el de la P-AP, en la que SegFormer era el primero, porque Dice evalúa un solo punto de la curva y la P-AP la recorre completa. En once de las doce corridas el área marcada superó al área anotada: en promedio, algo menos de la mitad de los píxeles marcados eran defecto y se recuperó algo más de la mitad del área anotada. UPerNet fue el menos estable. Con la semilla 17 marcó 151\,334 píxeles y con la 29 marcó 307\,158, con Dice de 0,492 y 0,452. Esta dispersión es coherente con su desviación de AU-PRO.
+
+Un Dice cercano a 0,49 indica que los contornos predichos todavía difieren de forma apreciable de los anotados, aun con supervisión completa. Parte de la diferencia puede deberse a la propia máscara: los polígonos de Roboflow delimitan la falla con trazos rectos y se proyectaron por vecino más cercano. El corte de 0,5 tampoco se calibró. Fijarlo en VAL con un criterio por píxel es una mejora posible que no se evaluó.
+
+\section{Diagnóstico de escala en PatchCore}
+
+PatchCore obtuvo la menor P-AP de las arquitecturas de E1 con un banco construido a $256\times256$. Si la resolución fuera la limitación principal, procesar la imagen por partes debería mejorar sus mapas. La Tabla \ref{tab:windows} compara en VAL la vista completa con cuatro ventanas solapadas, con los mismos pesos.
+
+\begin{table}[H]
+\singlespacing\setlength{\parindent}{0pt}\setlength{\RaggedRightParindent}{0pt}\small
+\caption{PatchCore en VAL con la imagen completa y con cuatro ventanas}
+\label{tab:windows}
+\begin{tabularx}{\textwidth}{@{}>{\RaggedRight\arraybackslash}X>{\centering\arraybackslash}p{3.3cm}>{\centering\arraybackslash}p{3.3cm}>{\centering\arraybackslash}p{3.3cm}@{}}
+\toprule
+Semilla & P-AUROC & P-AP & AU-PRO \\
+\midrule
+17 & 0,739 $\rightarrow$ 0,583 & 0,069 $\rightarrow$ 0,041 & 0,281 $\rightarrow$ 0,224 \\
+29 & 0,740 $\rightarrow$ 0,582 & 0,069 $\rightarrow$ 0,041 & 0,281 $\rightarrow$ 0,224 \\
+43 & 0,739 $\rightarrow$ 0,582 & 0,069 $\rightarrow$ 0,041 & 0,284 $\rightarrow$ 0,223 \\
+\midrule
+Diferencia media & $-$0,157 & $-$0,028 & $-$0,058 \\
+\bottomrule
+\end{tabularx}
+\nota{Cada celda indica imagen completa $\rightarrow$ ventanas. VAL contiene 98 imágenes defectuosas con 1\,341 regiones conexas en el campo común.}
+\end{table}
+
+Las ventanas empeoraron las tres métricas en las tres semillas. La P-AP cayó un 41\,\% y el AU-PRO un 21\,\%. Las diferencias entre semillas fueron de 0,004 o menos. En PatchCore la semilla solo interviene en el submuestreo del banco, por lo que las tres filas no son réplicas independientes. La explicación más probable es el cambio de escala: cada ventana muestra la tapa 1,75 veces más grande que las imágenes con las que se construyó el banco, de modo que los parches normales también se alejan de sus vecinos almacenados. El diagnóstico no aísla esa causa. Descarta este montaje, no el procesamiento por ventanas en general. El ensamble por ventanas de Rolih y colaboradores construye un modelo por posición y a la misma escala \cite{rolih2024}. Una variante así requiere un ajuste nuevo y debería compararse en VAL.
+
+La vista completa alcanzó en VAL un P-AUROC de 0,739 y un AU-PRO de 0,282, por encima de los valores de TEST (0,704 y 0,194). Ninguna decisión del estudio se tomó con esta diferencia.
 
 \section{Errores de decisión y robustez por fecha (E7)}
 
@@ -1095,7 +1150,7 @@ E8 amplió el alcance del protocolo. En E6 se midió la latencia durante la eval
 
 La fecha del 12 de julio aparece en TRAIN, VAL y TEST. Todas las normales de VAL y TEST proceden de ese día. La agrupación por fecha permite describir los errores, pero ninguna fecha de TEST está ausente de TRAIN. La independencia por pieza tampoco puede verificarse y la ausencia de anotación se interpretó como normalidad sin segunda revisión. Se requiere una nueva sesión independiente para estimar transferencia a otras condiciones.
 
-El principal resultado es la distancia entre ordenar imágenes por riesgo y delinear una falla. En futuras comparaciones conviene revisar primero en VAL la escala de las regiones, la alineación de las máscaras y la respuesta en bordes. El desempeño de los segmentadores respalda el valor práctico de disponer de máscaras bajo las condiciones estudiadas. La contribución de la síntesis externa sigue abierta.
+El principal resultado es la distancia entre ordenar imágenes por riesgo y delinear una falla. Aumentar la resolución efectiva de PatchCore sin reconstruir su banco no la redujo. En futuras comparaciones conviene revisar primero en VAL la alineación de las máscaras, la respuesta en bordes y un banco construido a la escala de evaluación. El desempeño de los segmentadores respalda el valor práctico de disponer de máscaras bajo las condiciones estudiadas. La contribución de la síntesis externa sigue abierta.
 
 % ============================ CAPÍTULO 4 =============================
 % \capitulo{Conclusiones y recomendaciones}
@@ -1263,7 +1318,15 @@ El principal resultado es la distancia entre ordenar imágenes por riesgo y deli
 
 \bibitem{fawcett2006} T. Fawcett, ``An introduction to ROC analysis,'' \textit{Pattern Recognit. Lett.}, vol. 27, no. 8, pp. 861--874, 2006.
 
+\bibitem{dice1945} L. R. Dice, ``Measures of the amount of ecologic association between species,'' \textit{Ecology}, vol. 26, no. 3, pp. 297--302, 1945, doi: 10.2307/1932409.
+
+\bibitem{jaccard1912} P. Jaccard, ``The distribution of the flora in the alpine zone,'' \textit{New Phytol.}, vol. 11, no. 2, pp. 37--50, 1912, doi: 10.1111/j.1469-8137.1912.tb05611.x.
+
+\bibitem{maierhein2024} L. Maier-Hein \textit{et al.}, ``Metrics reloaded: Recommendations for image analysis validation,'' \textit{Nat. Methods}, vol. 21, no. 2, pp. 195--212, 2024, doi: 10.1038/s41592-023-02151-z.
+
 \bibitem{efron1979} B. Efron, ``Bootstrap methods: Another look at the jackknife,'' \textit{Ann. Statist.}, vol. 7, no. 1, pp. 1--26, 1979.
+
+\bibitem{rolih2024} B. Rolih, D. Ameln, A. Vaidya y S. Akcay, ``Divide and conquer: High-resolution industrial anomaly detection via memory efficient tiled ensemble,'' en \textit{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. Workshops (CVPRW)}, Seattle, WA, EE.\,UU., 2024.
 \end{thebibliography}
 \endgroup
 

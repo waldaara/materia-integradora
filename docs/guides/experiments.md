@@ -89,6 +89,8 @@ Get-Content -LiteralPath $log -Wait -Tail 20 -Encoding UTF8
 - `07-patchcore-windows` carga los tres pesos originales y compara en VAL la vista completa con cuatro ventanas solapadas. La escala de las ventanas puede diferir del banco de normales. Exporta `results/studies/<hash>/validation/patchcore-windows.csv`. Los mapas temporales se eliminan al terminar.
 - `05-capture-dates` ya se ejecutó sobre las tablas publicadas. No requiere GPU.
 
+Los tres cuadernos se ejecutaron el 15 de diciembre de 2026 y sus tablas están publicadas. Los resultados y su lectura están en las secciones 7 y 8 del [informe](../reports/2026-12-baseline-results.md). Repetirlos sobrescribe los mismos CSV; hazlo solo para auditar.
+
 ### E3 y E4 con pares externos
 
 Prepara [los pares aceptados](dataset.md#pares-sintéticos-para-e3-y-e4). Usa el bloque anterior con estas dos líneas en lugar de las asignaciones de `$nb` y `$options`. Los valores se pasan dentro de `cmd` porque el proceso de WMI puede tener otro entorno.

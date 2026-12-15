@@ -5,7 +5,7 @@
 Guarda los documentos en PDF o Markdown según su propósito.
 
 - [Contexto](docs/context/). La propuesta de tesis describe el problema, los objetivos y el alcance del estudio. El protocolo define cómo seleccionar y evaluar las arquitecturas. La guía IEEEtran HOWTO fija el formato del paper.
-- [Informes](docs/reports/). Aquí se registran avances y resultados parciales, como el recuento de imágenes revisadas y los tipos de anomalías encontrados en las tapas. El [informe de diciembre de 2026](docs/reports/2026-12-baseline-results.md) reúne las 30 corridas finales de E1 y E8, la referencia pública, el costo y los errores por fecha. La [tesis](docs/thesis/thesis.tex) presenta el análisis hasta el capítulo 3.
+- [Informes](docs/reports/). Aquí se registran avances y resultados parciales, como el recuento de imágenes revisadas y los tipos de anomalías encontrados en las tapas. El [informe de diciembre de 2026](docs/reports/2026-12-baseline-results.md) reúne las 30 corridas finales de E1 y E8, la referencia pública, el costo, los errores por fecha, el solapamiento Dice e IoU de los segmentadores y el diagnóstico de PatchCore por ventanas. El [paper](docs/paper/paper.tex) resume el estudio en formato IEEE. La [tesis](docs/thesis/thesis.tex) presenta el análisis hasta el capítulo 3.
 
 ## Reproducir los experimentos
 

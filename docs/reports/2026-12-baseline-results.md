@@ -1,8 +1,8 @@
 # Detección y localización de defectos en tapas de hojalata
 
-Informe de avance del 14 de diciembre de 2026. Resume las corridas ejecutadas entre el 1 y el 9 de diciembre en la estación Windows (RTX 2080 Ti de 11 GB, controlador 610.88, Python 3.11.18, PyTorch 2.6.0+cu124, Anomalib 2.6.2, Lightning 2.6.6). Los registros completos están en [`results/runs/`](../../results/runs/) y las tablas del estudio en [`results/studies/b69ff276…/`](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/).
+Informe de avance del 15 de diciembre de 2026. Resume las corridas ejecutadas entre el 1 y el 9 de diciembre y los dos análisis posteriores del 15 de diciembre, que reutilizan los pesos y mapas congelados sin reentrenar en la estación Windows (RTX 2080 Ti de 11 GB, controlador 610.88, Python 3.11.18, PyTorch 2.6.0+cu124, Anomalib 2.6.2, Lightning 2.6.6). Los registros completos están en [`results/runs/`](../../results/runs/) y las tablas del estudio en [`results/studies/b69ff276…/`](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/).
 
-**Resultado principal.** Las cuatro arquitecturas originales separan bien las imágenes por riesgo, pero la mejor P-AP entre ellas es 0,113. Con máscaras de entrenamiento, SegFormer llegó a 0,511 y U-Net obtuvo el mayor AU-PRO (0,821). La extensión E8 ya tiene las 18 evaluaciones finales, además de las 12 de E1. Ninguna contiene pares sintéticos externos.
+**Resultado principal.** Las cuatro arquitecturas originales separan bien las imágenes por riesgo, pero la mejor P-AP entre ellas es 0,113. Con máscaras de entrenamiento, SegFormer llegó a 0,511 y U-Net obtuvo el mayor AU-PRO (0,821). La extensión E8 ya tiene las 18 evaluaciones finales, además de las 12 de E1. Ninguna contiene pares sintéticos externos. Con corte fijo 0,5, los cuatro segmentadores quedan en Dice de 0,477 a 0,492 sin diferencias claras entre ellos. Dividir la imagen en ventanas empeoró la localización de PatchCore en VAL en las tres semillas.
 
 ## 1. Datos
 
@@ -129,7 +129,39 @@ Las [18 corridas](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a5
 
 **Evaluación común.** Los mapas se proyectaron con interpolación bilineal y las máscaras originales con vecino más cercano al centro de 392 × 392 sobre 448 × 448. Se usaron 65 536 niveles, ocho vecinos y FPR máxima de 0,30 para AU-PRO. Dice e IoU de las predicciones binarias no se pueden reconstruir a partir de estos promedios. El [cuaderno de solapamiento](../../notebooks/evaluation/06-overlap.ipynb) los calcula sobre los mapas de la estación a 0,5 fijo. Es un análisis posterior y no optimiza umbrales con TEST.
 
-## 8. E7 por fecha y errores de decisión
+### Solapamiento a corte fijo
+
+El [cuaderno](../../notebooks/evaluation/06-overlap.ipynb) suma los píxeles verdaderos positivos, falsos positivos y falsos negativos de las 87 imágenes de TEST, incluidas las 12 normales, en el campo común de 392 × 392. No aplica el veredicto por imagen. Las 12 corridas están en [`overlap.csv`](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/supervision/overlap.csv). Hay 179 083 píxeles de defecto en ese campo, el 1,34 % del total. La tabla añade la precisión y la exhaustividad por píxel, derivadas de los mismos conteos.
+
+| Modelo | Dice | IoU | Precisión por píxel | Exhaustividad por píxel |
+| --- | ---: | ---: | ---: | ---: |
+| U-Net | 0,492 ± 0,013 | 0,327 ± 0,012 | 0,439 ± 0,036 | 0,564 ± 0,029 |
+| SegFormer | 0,484 ± 0,002 | 0,319 ± 0,002 | 0,440 ± 0,008 | 0,537 ± 0,007 |
+| DeepLabV3+ | 0,482 ± 0,004 | 0,318 ± 0,004 | 0,440 ± 0,002 | 0,534 ± 0,010 |
+| UPerNet | 0,477 ± 0,022 | 0,313 ± 0,019 | 0,447 ± 0,090 | 0,535 ± 0,080 |
+
+- **No hay un ganador.** La diferencia entre la media más alta y la más baja de Dice es 0,015. Es comparable a la desviación entre semillas de U-Net (0,013) y menor que la de UPerNet (0,022).
+- **Los cuatro sobresegmentan.** Once de las doce corridas marcan más píxeles de los anotados. En promedio, con 0,5 algo menos de la mitad de los píxeles marcados son defecto y se recupera algo más de la mitad del área anotada.
+- **UPerNet es el menos estable.** Con la semilla 17 marcó 151 334 píxeles y con la 29 marcó 307 158. Su Dice fue 0,492 y 0,452. Es coherente con su mayor desviación de AU-PRO (0,056).
+- **El corte no se calibró.** Dice depende del umbral y 0,5 es la convención de la pérdida BCE. Elegirlo con TEST invalidaría la comparación. Un umbral por píxel debería fijarse en VAL.
+
+## 8. Diagnóstico de escala de PatchCore en VAL
+
+El [cuaderno de ventanas](../../notebooks/evaluation/07-patchcore-windows.ipynb) carga los tres pesos congelados de PatchCore y compara dos vistas de VAL. La vista completa redimensiona la imagen a 256 × 256, como en el ajuste. La vista por ventanas redimensiona a 448 × 448, la divide en cuatro ventanas de 256 × 256 con 64 píxeles de solapamiento por eje y promedia las puntuaciones en la intersección. Ambas se miden en el mismo campo común, con las 98 defectuosas y sus 1 341 regiones. La tabla está en [`patchcore-windows.csv`](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/validation/patchcore-windows.csv).
+
+| Semilla | P-AUROC completa → ventanas | P-AP completa → ventanas | AU-PRO completa → ventanas |
+| ---: | ---: | ---: | ---: |
+| 17 | 0,739 → 0,583 | 0,069 → 0,041 | 0,281 → 0,224 |
+| 29 | 0,740 → 0,582 | 0,069 → 0,041 | 0,281 → 0,224 |
+| 43 | 0,739 → 0,582 | 0,069 → 0,041 | 0,284 → 0,223 |
+| Media de la diferencia | −0,157 | −0,028 (−41 %) | −0,058 (−21 %) |
+
+- **Las ventanas empeoran las tres métricas en las tres semillas.** El rango de las diferencias entre semillas es de 0,004 o menos. En PatchCore la semilla solo interviene en el submuestreo del banco, y las tres corridas dan mapas casi idénticos, así que las tres filas no son tres réplicas independientes.
+- **La causa probable es el cambio de escala.** Cada ventana muestra la tapa 1,75 veces más grande que la imagen con la que se construyó el banco. Los parches dejan de parecerse a los normales almacenados y la puntuación sube también en zonas sin defecto. El cuaderno no aísla esta causa.
+- **Qué descarta.** Este montaje no mejora la localización. No descarta el uso de ventanas con un banco construido a la misma escala, como el ensamble por ventanas de [Rolih et al.](https://openaccess.thecvf.com/content/CVPR2024W/VAND/html/Rolih_Divide_and_Conquer_High-Resolution_Industrial_Anomaly_Detection_via_Memory_Efficient_CVPRW_2024_paper.html). Esa variante requiere un ajuste nuevo y su comparación se haría en VAL.
+- **VAL frente a TEST.** La vista completa en VAL (P-AUROC 0,739, AU-PRO 0,282) supera a la de TEST (0,704 y 0,194). El diagnóstico no usó TEST.
+
+## 9. E7 por fecha y errores de decisión
 
 El [cuaderno por fecha](../../notebooks/evaluation/05-capture-dates.ipynb) usa las decisiones de los planes ya publicados. Los desgloses de [E1](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/by-date.csv) y [E8](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/supervision/by-date.csv) conservan modelo, semilla y corrida. El 21 de mayo se detectaron las 36 defectuosas y el 17 de junio las nueve en cada corrida. La especificidad y el I-AUROC son indefinidos en ambas fechas. El 12 de julio concentra las 12 normales, 30 defectuosas y todos los errores. No se puede aislar el efecto de la fecha ni medir generalización a una sesión nueva.
 
@@ -152,9 +184,9 @@ En el [análisis pareado](../../results/studies/b69ff276d5771cb182e7a048a30fc603
 
 Para H1, el orden de E0 frente a E1 produjo τ-b de Kendall de 0,707 en I-AUROC y −0,333 en AU-PRO. Faltan intervalos pareados en las métricas primarias para aplicar el criterio original. H2 y H3 todavía no tienen el contraste de síntesis o escasez requerido.
 
-## 9. Qué ejecutar a continuación
+## 10. Qué ejecutar a continuación
 
-1. Conservar los dos planes originales. Los 30 registros finales tienen estado PASS y las huellas declaradas de registro y pesos coinciden con los planes. Los binarios completos y los logs de consola se verifican en la estación. No hace falta reentrenar para el desglose por fecha ni para calcular el solapamiento con los mapas guardados.
-2. Revisar en VAL la alineación de los polígonos y la pérdida de defectos pequeños al redimensionar. El [diagnóstico de PatchCore](../../notebooks/evaluation/07-patchcore-windows.ipynb) compara la imagen completa con cuatro ventanas solapadas usando los mismos pesos. Revisar P-AP y AU-PRO por semilla. Si mejoran de forma consistente, evaluar una variante con banco de normales construido a la misma escala. No elegir la escala mirando TEST.
+1. Conservar los dos planes originales. Los 30 registros finales tienen estado PASS y las huellas declaradas de registro y pesos coinciden con los planes. Los binarios completos y los logs de consola se verifican en la estación. El desglose por fecha, el solapamiento y el diagnóstico de ventanas ya se calcularon sin reentrenar.
+2. Revisar en VAL la alineación de los polígonos y la pérdida de defectos pequeños al redimensionar. Las ventanas con el banco original empeoraron la localización (sección 8). Si se explora más resolución, construir el banco de normales a la misma escala de las ventanas y compararlo en VAL. No elegir la escala mirando TEST.
 3. Auditar los pares externos derivados de normales de TRAIN. Comparar DRAEM-Proyecto con DRAEM-Ref y, por separado, U-Net y SegFormer con reales frente a reales más sintéticas. Mantener pasos, semillas y particiones. Registrar la fracción de pares y los deltas por semilla. Ver la [guía de ejecución](../guides/experiments.md).
 4. En una captura futura, reservar una sesión completa con ambas clases e identificadores de pieza. La v4 permanece intacta. Como TEST ya se observó, las mejoras diseñadas después de este corte necesitan confirmación independiente.
