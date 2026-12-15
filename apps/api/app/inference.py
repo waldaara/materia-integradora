@@ -15,7 +15,6 @@ import numpy as np
 import segmentation_models_pytorch as smp
 import torch
 import torch.nn.functional as F
-from matplotlib import colormaps
 from PIL import Image
 from torchvision import tv_tensors
 from torchvision.transforms.functional import pil_to_tensor
@@ -28,9 +27,9 @@ ROOT = Path(__file__).resolve().parents[3]
 RESULTS_DIR = Path(os.getenv("RESULTS_DIR", ROOT / "results"))
 WEIGHTS_DIR = Path(os.getenv("WEIGHTS_DIR", ROOT / "artifacts" / "runs"))
 SELECTION = Path(os.getenv("MODELS_FILE", ROOT / "apps" / "api" / "models.json"))
-# Fracción de píxeles más altos que forman la máscara de los modelos sin mapa calibrado.
+# Valor inicial en la página: fracción de píxeles más altos que forman la máscara sin mapa calibrado.
 MASK_FRACTION = float(os.getenv("MASK_FRACTION", "0.02"))
-# Probabilidad por píxel a partir de la cual un segmentador marca defecto.
+# Valor inicial en la página: probabilidad por píxel a partir de la cual un segmentador marca defecto.
 PIXEL_PROBABILITY = float(os.getenv("PIXEL_PROBABILITY", "0.5"))
 DEVICE = torch.device(os.getenv("DEVICE") or ("cuda" if torch.cuda.is_available() else "cpu"))
 
@@ -176,19 +175,16 @@ class Detector:
         amap = F.interpolate(amap, size=view.shape[:2], mode="bilinear", align_corners=False)[0, 0].cpu().numpy()
         defective = score >= self.threshold
         if self.calibrated:
-            # La probabilidad ya está en [0, 1]: se muestra tal cual y la máscara usa un umbral fijo.
+            # La probabilidad ya está en [0, 1]: se envía tal cual.
             level = amap.clip(0, 1)
-            region = level >= PIXEL_PROBABILITY
         else:
             # Normalización por imagen: muestra dónde mira más el modelo aunque su mapa esté saturado.
             level = (amap - amap.min()) / max(float(amap.max() - amap.min()), 1e-12)
-            region = (level >= np.quantile(level, 1 - MASK_FRACTION)) & (level > 0)
-        if not defective:
-            region = np.zeros_like(region)
+        # La página colorea el mapa y recalcula la máscara en el navegador a partir de este nivel en 8 bits.
         return dict(
             self.info(), score=score, defective=defective, ms=round(1000 * elapsed, 1),
-            margin=margin(score, self.threshold, self.probability), area=round(100 * float(region.mean()), 2),
-            original=to_data_url(view), heatmap=heatmap(view, level), mask=mask(view, region),
+            margin=margin(score, self.threshold, self.probability),
+            image=to_data_url(view), level=to_data_url(level),
         )
 
 
@@ -206,21 +202,10 @@ def margin(score, threshold, probability):
 
 
 def to_data_url(array):
+    """PNG en base64: RGB para la imagen y escala de grises para el mapa."""
     buffer = io.BytesIO()
-    Image.fromarray((array.clip(0, 1) * 255).astype(np.uint8)).save(buffer, format="PNG")
+    Image.fromarray(np.rint(array.clip(0, 1) * 255).astype(np.uint8)).save(buffer, format="PNG")
     return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()
-
-
-def heatmap(view, level):
-    color = colormaps["turbo"](level)[..., :3]
-    alpha = (0.65 * level)[..., None]
-    return to_data_url(view * (1 - alpha) + color * alpha)
-
-
-def mask(view, region):
-    region = region[..., None]
-    red = np.array([1.0, 0.12, 0.12])
-    return to_data_url(np.where(region, 0.4 * view + 0.6 * red, 0.55 * view))
 
 
 class Ensemble:

@@ -28,12 +28,12 @@ El estudio compara PatchCore, EfficientAD-S, DRAEM y Dinomaly para detectar y lo
 | `docs/thesis/` | Tesis en LaTeX, lista para comprimir y subir a Overleaf |
 | `docs/paper/` | Paper IEEE en LaTeX, lista para comprimir y subir a Overleaf |
 | `apps/api/` | API de la demo: carga los diez modelos y ejecuta la inferencia |
-| `apps/web/` | Página de la demo para subir una imagen y ver los mapas |
+| `apps/web/` | Página de la demo: inspección de una imagen, resultados y análisis del estudio |
 
 Los cuadernos crean los directorios de trabajo cuando los necesitan. Los datos privados, las credenciales y las salidas voluminosas quedan fuera de Git.
 
 ## Demo web
 
-La [demo](docs/guides/demo.md) sube una foto de una tapa y muestra, para cada uno de los diez modelos (cinco no supervisados y cinco supervisados), si es defectuosa y dónde está la anomalía, junto con sus métricas de TEST. Se ejecuta como imagen Docker con los pesos de `artifacts/runs/` montados desde fuera: `docker compose up --build` en la estación con GPU.
+La [demo](docs/guides/demo.md) sube una foto de una tapa y muestra, para cada uno de los diez modelos (cinco no supervisados y cinco supervisados), si es defectuosa y dónde está la anomalía. También presenta los resultados de TEST y los análisis de solapamiento, contrastes pareados, fechas de captura y ventanas de PatchCore. Se ejecuta como imagen Docker con los pesos de `artifacts/runs/` montados desde fuera: `docker compose up --build` en la estación con GPU.
 
 Los [resultados compartidos](results/README.md) reúnen el registro de cada corrida y las métricas finales que se pueden consultar desde GitHub.

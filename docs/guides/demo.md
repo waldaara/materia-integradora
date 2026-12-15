@@ -1,12 +1,21 @@
 # Demo web de los diez modelos
 
-La demo recibe una foto de una tapa y la pasa en paralelo por los cinco modelos no supervisados (PatchCore, EfficientAD-S, Dinomaly, DRAEM-Ref y SuperSimpleNet) y los cinco supervisados de E8 (SuperSimpleNet-sup, U-Net, DeepLabV3+, SegFormer y UPerNet). Muestra el veredicto conjunto, el margen de cada modelo frente a su umbral, el mapa de anomalías y la máscara superpuestos a la imagen, y una tabla con las métricas de TEST de cada modelo. Sirve para presentar los modelos; no reemplaza la evaluación de los cuadernos ni reproduce sus métricas.
+La demo recibe una foto de una tapa y la pasa en paralelo por los cinco modelos no supervisados (PatchCore, EfficientAD-S, Dinomaly, DRAEM-Ref y SuperSimpleNet) y los cinco supervisados de E8 (SuperSimpleNet-sup, U-Net, DeepLabV3+, SegFormer y UPerNet). Además muestra los resultados del estudio en TEST y los análisis complementarios. Sirve para presentar los modelos; no reemplaza la evaluación de los cuadernos ni reproduce sus métricas.
+
+La página tiene cuatro secciones:
+
+| Sección | Contenido |
+| --- | --- |
+| Inspección | Veredicto conjunto, margen de cada modelo frente a su umbral y una tarjeta por modelo con la imagen, el mapa o la máscara. Un clic abre el visor con la imagen original, la capa elegida y las métricas de TEST del modelo. |
+| Resultados | Mejores valores por métrica, dispersión de detección frente a localización, gráfica por métrica con intervalo t del 95 % y cada semilla, tabla completa ordenable y tabla de costo. |
+| Análisis | Dice e IoU de los segmentadores, contrastes pareados de especificidad y sensibilidad con intervalo bootstrap, errores por fecha de captura y PatchCore con imagen completa frente a ventanas. |
+| Método | Particiones, protocolo, definición de cada métrica y guía de lectura. |
 
 | Ruta | Contenido |
 | --- | --- |
 | `apps/api/` | API FastAPI que carga los pesos y ejecuta la inferencia |
 | `apps/api/models.json` | Corrida elegida para cada modelo |
-| `results/studies/` | Resúmenes de TEST que la página muestra en la pestaña Modelos |
+| `results/studies/` | Resúmenes de TEST y análisis que la página muestra en Resultados y Análisis |
 | `apps/web/` | Página estática (HTML, CSS y JS sin compilación) que sirve la misma API |
 | `Dockerfile`, `compose.yaml` | Imagen de la demo y arranque con GPU |
 
@@ -34,9 +43,18 @@ Para usar otra semilla, cambia el identificador de corrida en ese archivo y reco
 - **Veredicto.** La tapa es defectuosa si `pred_score` alcanza el umbral de VAL que maximiza F1, igual que en la evaluación.
 - **Veredicto conjunto.** Cuenta cuántos modelos marcan la tapa como defectuosa, en total y por familia. Es un resumen para la demo, no un ensamble evaluado.
 - **Margen.** Distancia al umbral en órdenes de magnitud, recortada a ±3 en la gráfica: `log10(puntuación / umbral)` en PatchCore, EfficientAD-S y Dinomaly, y el mismo cociente con las odds `p / (1 − p)` en los modelos que puntúan con una probabilidad, porque cerca de 1 el cociente directo apenas cambia. Positivo es defectuosa; cuanto más lejos de cero, más claro el veredicto.
+- **Capas.** La API devuelve la imagen que ve el modelo y su mapa en 8 bits; la página compone el mapa y la máscara en el navegador. Por eso la opacidad, el corte de probabilidad y la fracción marcada cambian al instante, sin volver a llamar a la API.
 - **Mapa de calor.** En los segmentadores (U-Net, DeepLabV3+, SegFormer y UPerNet) es la probabilidad de defecto por píxel, sin normalizar. En el resto es el mapa del modelo normalizado entre su mínimo y su máximo en cada imagen: muestra *dónde* mira más el modelo, no *cuánto*, así que incluso una tapa normal tiene zonas cálidas. Se normaliza por imagen porque las escalas crudas varían mucho entre modelos, y el mapa de DRAEM-Ref está casi saturado cerca de 1 en toda la imagen.
-- **Máscara.** Solo aparece si el veredicto es defectuosa. En los segmentadores marca los píxeles con probabilidad de al menos 0,5 (`PIXEL_PROBABILITY`). En el resto marca el 2 % de píxeles más altos del mapa normalizado (`MASK_FRACTION`). En ambos casos es una ayuda visual: el estudio no calibró un umbral por píxel y las métricas de localización de los cuadernos no usan esta máscara.
+- **Máscara.** Solo aparece si el veredicto es defectuosa. En los segmentadores marca los píxeles con probabilidad de al menos 0,5 (`PIXEL_PROBABILITY`). En el resto marca el 2 % de píxeles más altos del mapa normalizado (`MASK_FRACTION`). Ambos valores son los iniciales: los controles de la página los cambian entre 0,05 y 0,95 y entre 0,5 % y 15 %, y la tarjeta indica el área marcada. En ambos casos es una ayuda visual: el estudio no calibró un umbral por píxel y las métricas de localización de los cuadernos no usan esta máscara.
 - **Encuadre.** La superposición se dibuja sobre la imagen que ve el modelo, con su redimensionado (256 px, o 448 px y recorte central de 392 px en Dinomaly).
+
+## API
+
+| Método y ruta | Respuesta |
+| --- | --- |
+| `GET /api/models` | Dispositivo, valores iniciales de la máscara y, por modelo, etiqueta, corrida, umbral, preprocesamiento, si está cargado y sus métricas medias de TEST |
+| `POST /api/predict` | Para la imagen del campo `file`, por modelo: puntuación, umbral, veredicto, margen, tiempo, `image` (PNG de lo que ve el modelo) y `level` (PNG en escala de grises del mapa, probabilidad en los segmentadores y mapa normalizado en el resto) |
+| `GET /api/study` | Tablas del estudio en JSON: `summary`, `runs`, `by_date`, `paired`, `overlap` y `windows`, con las corridas de cada plan. Sale de `results/studies/<huella>/` y solo existe si todas las corridas de `models.json` comparten la misma huella de conjunto |
 
 ## Ejecutar en la estación Windows con GPU
 
