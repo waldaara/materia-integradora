@@ -232,7 +232,11 @@ async function analyze() {
     const response = await fetch("/api/predict", { method: "POST", body });
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || response.statusText);
-    const results = await Promise.all(data.results.map(decode));
+    // Cada vista se decodifica una sola vez y la comparten los modelos con el mismo preprocesamiento.
+    const views = Object.fromEntries(
+      await Promise.all(Object.entries(data.views ?? {}).map(async ([key, src]) => [key, await loadImage(src)])),
+    );
+    const results = await Promise.all(data.results.map((item) => decode(item, views)));
     state.result = { ...data, results, seconds: (performance.now() - start) / 1000 };
     renderVerdict();
     renderCards();
@@ -284,9 +288,10 @@ function placeholders() {
 }
 
 /* Decodifica la imagen y el mapa en 8 bits para recolorearlos sin volver a llamar a la API. */
-async function decode(item) {
+async function decode(item, views) {
   if (item.error) return item;
-  const [image, level] = await Promise.all([item.image, item.level].map(loadImage));
+  const image = views[item.view];
+  const level = await loadImage(item.level);
   const { width, height } = image;
   const pixels = readPixels(image, width, height);
   const raw = readPixels(level, width, height);
@@ -431,7 +436,7 @@ function renderVerdict() {
         <div><span class="label">Supervisados</span><b>${supBad}/${supAll}</b><div class="ticks">${ticks(supBad, supAll)}</div></div>
         <div><span class="label">No supervisados</span><b>${unsBad}/${unsAll}</b><div class="ticks">${ticks(unsBad, unsAll)}</div></div>
       </div>
-      <p class="v-meta">${state.result.width} × ${state.result.height} px · ${fmt(state.result.seconds, 1)} s${
+      <p class="v-meta">${state.result.width} × ${state.result.height} px<br>servidor ${fmt(state.result.server_ms / 1000, 1)} s · total ${fmt(state.result.seconds, 1)} s${
         items.length > ok.length ? ` · <span class="warn">${items.length - ok.length} con error</span>` : ""
       }</p>
     </div>
@@ -1042,8 +1047,8 @@ async function loadModels() {
     .join("\n");
 }
 
-async function loadStudy() {
-  const response = await fetch("/api/study");
+async function loadStudy(request = fetch("/api/study")) {
+  const response = await request;
   if (!response.ok) throw new Error("Sin datos del estudio");
   state.study = await response.json();
   state.summary = buildSummary(state.study);
@@ -1078,8 +1083,10 @@ window.addEventListener("resize", () => {
 
 route();
 syncLayerControls();
+// Modelos y estudio se piden a la vez: cada viaje al servidor cuesta lo mismo que la latencia de la red.
+const studyRequest = fetch("/api/study");
 loadModels()
-  .then(loadStudy)
+  .then(() => loadStudy(studyRequest))
   .catch((error) => {
     $("#status").classList.add("warn");
     $("#status-text").textContent = "API no disponible";

@@ -53,7 +53,7 @@ Para usar otra semilla, cambia el identificador de corrida en ese archivo y reco
 | Método y ruta | Respuesta |
 | --- | --- |
 | `GET /api/models` | Dispositivo, valores iniciales de la máscara y, por modelo, etiqueta, corrida, umbral, preprocesamiento, si está cargado y sus métricas medias de TEST |
-| `POST /api/predict` | Para la imagen del campo `file`, por modelo: puntuación, umbral, veredicto, margen, tiempo, `image` (PNG de lo que ve el modelo) y `level` (PNG en escala de grises del mapa, probabilidad en los segmentadores y mapa normalizado en el resto) |
+| `POST /api/predict` | Para la imagen del campo `file`: `views`, con lo que ve cada preprocesamiento en JPEG, una sola vez aunque lo compartan varios modelos; `server_ms`, el tiempo total en el servidor; y por modelo, puntuación, umbral, veredicto, margen, tiempo de inferencia, `view` (la clave de su vista) y `level` (PNG en escala de grises del mapa: probabilidad en los segmentadores y mapa normalizado en el resto) |
 | `GET /api/study` | Tablas del estudio en JSON: `summary`, `runs`, `by_date`, `paired`, `overlap` y `windows`, con las corridas de cada plan. Sale de `results/studies/<huella>/` y solo existe si todas las corridas de `models.json` comparten la misma huella de conjunto |
 
 ## Ejecutar en la estación Windows con GPU

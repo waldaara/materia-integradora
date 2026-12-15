@@ -184,7 +184,7 @@ class Detector:
         return dict(
             self.info(), score=score, defective=defective, ms=round(1000 * elapsed, 1),
             margin=margin(score, self.threshold, self.probability),
-            image=to_data_url(view), level=to_data_url(level),
+            view=view, level=to_data_url(level),
         )
 
 
@@ -201,10 +201,14 @@ def margin(score, threshold, probability):
     return float(np.sign(score - threshold))
 
 
-def to_data_url(array):
-    """PNG en base64: RGB para la imagen y escala de grises para el mapa."""
+def to_data_url(array, jpeg=False):
+    """Imagen en base64: JPEG para la vista RGB, que pesa mucho menos, y PNG sin pérdida para el mapa."""
     buffer = io.BytesIO()
-    Image.fromarray(np.rint(array.clip(0, 1) * 255).astype(np.uint8)).save(buffer, format="PNG")
+    picture = Image.fromarray(np.rint(array.clip(0, 1) * 255).astype(np.uint8))
+    if jpeg:
+        picture.save(buffer, format="JPEG", quality=90)
+        return "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode()
+    picture.save(buffer, format="PNG")
     return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()
 
 
@@ -218,6 +222,13 @@ class Ensemble:
             detector.metrics = metrics.get(detector.name)
             detector.load()
         self.pool = ThreadPoolExecutor(max_workers=len(self.detectors))
+        self.warm_up()
+
+    def warm_up(self):
+        """Una pasada con una imagen gris: la primera llamada en CUDA paga la inicialización y el autoajuste."""
+        start = time.perf_counter()
+        self.predict(Image.new("RGB", (1440, 1080), (128, 128, 128)))
+        print(f"Calentamiento de los modelos: {time.perf_counter() - start:.1f} s", flush=True)
 
     def info(self):
         return dict(
@@ -232,4 +243,16 @@ class Ensemble:
             except Exception as error:
                 return dict(detector.info(), error=f"{type(error).__name__}: {error}")
 
-        return list(self.pool.map(run, self.detectors))
+        start = time.perf_counter()
+        results = list(self.pool.map(run, self.detectors))
+        # La vista que ve el modelo se repite entre modelos con el mismo preprocesamiento: se envía una vez.
+        views = {}
+        for result in results:
+            view = result.pop("view", None)
+            if view is None:
+                continue
+            key = f"{result['resize']}-{result['crop']}"
+            if key not in views:
+                views[key] = to_data_url(view, jpeg=True)
+            result["view"] = key
+        return dict(results=results, views=views, server_ms=round(1000 * (time.perf_counter() - start), 1))

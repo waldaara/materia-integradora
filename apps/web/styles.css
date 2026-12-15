@@ -557,3 +557,11 @@ dialog[open] { animation: pop 0.25s var(--ease) both; }
   .corner { font-size: 10px; left: 6px; bottom: 6px; }
 }
 @media (max-width: 720px) { .mname .fam { display: none; } }
+
+/* La vista previa nunca impone su tamaño natural: ocupa el recuadro y se recorta */
+.rail, .rail .panel { min-width: 0; }
+.rail .panel { grid-template-columns: minmax(0, 1fr); }
+.drop { width: 100%; }
+.drop img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.file-meta { min-width: 0; }
+.file-meta span { min-width: 0; flex: 1; }

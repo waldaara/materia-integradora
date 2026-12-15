@@ -57,8 +57,8 @@ async def predict(file: UploadFile):
         image = Image.open(io.BytesIO(data)).convert("RGB")
     except (UnidentifiedImageError, OSError):
         raise HTTPException(400, "El archivo no es una imagen válida.")
-    results = await run_in_threadpool(app.state.ensemble.predict, image)
-    return dict(width=image.width, height=image.height, results=results)
+    output = await run_in_threadpool(app.state.ensemble.predict, image)
+    return dict(width=image.width, height=image.height, **output)
 
 
 app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
