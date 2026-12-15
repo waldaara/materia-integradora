@@ -57,8 +57,8 @@ const METRICS = {
   image_ap: { name: "I-AP", up: true, d: 3, group: "Imagen" },
   f1: { name: "F1", up: true, d: 3, group: "Imagen" },
   precision: { name: "Precisión", up: true, d: 3, group: "Imagen" },
-  recall: { name: "Exhaustividad", up: true, d: 3, group: "Imagen" },
-  specificity: { name: "Especificidad", up: true, d: 3, group: "Imagen" },
+  recall: { name: "Exhaustividad", short: "Exhaust.", up: true, d: 3, group: "Imagen" },
+  specificity: { name: "Especificidad", short: "Especif.", up: true, d: 3, group: "Imagen" },
   pixel_auroc: { name: "P-AUROC", up: true, d: 3, group: "Píxel" },
   pixel_ap: { name: "P-AP", up: true, d: 3, group: "Píxel" },
   au_pro: { name: "AU-PRO", up: true, d: 3, group: "Píxel" },
@@ -67,8 +67,8 @@ const METRICS = {
   latency_p95_ms: { name: "Latencia p95", up: false, d: 1, unit: "ms", group: "Costo" },
   images_per_second: { name: "Imágenes/s", up: true, d: 1, group: "Costo" },
   fit_minutes: { name: "Entrenamiento", up: false, d: 1, unit: "min", group: "Costo" },
-  peak_reserved_gib: { name: "Memoria (ajuste)", up: false, d: 2, unit: "GiB", group: "Costo" },
-  inference_peak_gib: { name: "Memoria (inferencia)", up: false, d: 2, unit: "GiB", group: "Costo" },
+  peak_reserved_gib: { name: "Memoria (ajuste)", short: "Mem. ajuste", up: false, d: 2, unit: "GiB", group: "Costo" },
+  inference_peak_gib: { name: "Memoria (inferencia)", short: "Mem. inferencia", up: false, d: 2, unit: "GiB", group: "Costo" },
 };
 
 /* ---------- Navegación ---------- */
@@ -79,8 +79,22 @@ function route() {
   $$(".page").forEach((p) => (p.hidden = p.dataset.page !== known));
   $$(".nav a").forEach((a) => a.setAttribute("aria-current", a.dataset.route === known ? "page" : "false"));
   window.scrollTo({ top: 0 });
+  if (state.summary) drawCharts();
+}
+
+/* Las gráficas se dibujan al ancho de su contenedor, así que solo las de la página visible. */
+function drawCharts() {
+  const visible = (id) => $(id).offsetParent !== null;
+  if (visible("#scatter")) drawScatter();
+  if (visible("#dots")) drawDots();
+  if (visible("#overlap")) drawOverlap();
+  if (visible("#forest")) drawForest();
 }
 window.addEventListener("hashchange", route);
+const bar = $(".bar");
+const onScroll = () => bar.classList.toggle("scrolled", window.scrollY > 4);
+window.addEventListener("scroll", onScroll, { passive: true });
+onScroll();
 
 /* Controles segmentados: cada grupo escribe su valor en state y vuelve a dibujar. */
 $$(".seg[data-control]").forEach((group) => {
@@ -248,6 +262,27 @@ function skeleton() {
   return grid;
 }
 
+/* Antes de analizar: una tarjeta vacía por modelo, para que se vea qué va a pasar. */
+function placeholders() {
+  if (state.result) return;
+  const grid = document.createElement("div");
+  grid.className = "cards";
+  const names = state.summary ? modelOrder() : state.models.map((m) => m.name);
+  for (const name of names) {
+    const m = state.byName[name];
+    const auPro = summaryOf(name).au_pro?.mean;
+    const card = document.createElement("article");
+    card.className = "card ghost";
+    card.innerHTML = `
+      <header><div><h3>${esc(m.label)}</h3><span class="fam-label">${family(name)}</span></div>
+        <span class="pill">${m.ready ? "En espera" : "No cargado"}</span></header>
+      <div class="frame"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="30"/><circle cx="50" cy="50" r="20"/><circle cx="50" cy="50" r="10"/></svg></div>
+      <div class="card-foot"><span>AU-PRO ${fmt(auPro)}</span><span>${m.crop ? `${m.resize}→${m.crop}` : m.resize} px</span></div>`;
+    grid.append(card);
+  }
+  $("#cards").replaceChildren(grid);
+}
+
 /* Decodifica la imagen y el mapa en 8 bits para recolorearlos sin volver a llamar a la API. */
 async function decode(item) {
   if (item.error) return item;
@@ -296,7 +331,7 @@ function cutoff(item) {
   return 1;
 }
 
-const SIGNAL = [229, 72, 77];
+const SIGNAL = [242, 85, 90];
 
 /* Dibuja la capa elegida sobre un lienzo y devuelve el área marcada. */
 function paint(canvas, item, layer) {
@@ -396,7 +431,7 @@ function renderVerdict() {
         <div><span class="label">Supervisados</span><b>${supBad}/${supAll}</b><div class="ticks">${ticks(supBad, supAll)}</div></div>
         <div><span class="label">No supervisados</span><b>${unsBad}/${unsAll}</b><div class="ticks">${ticks(unsBad, unsAll)}</div></div>
       </div>
-      <p class="v-meta">${state.result.width} × ${state.result.height} px · ${fmt(state.result.seconds, 1)} s en total${
+      <p class="v-meta">${state.result.width} × ${state.result.height} px · ${fmt(state.result.seconds, 1)} s${
         items.length > ok.length ? ` · <span class="warn">${items.length - ok.length} con error</span>` : ""
       }</p>
     </div>
@@ -637,6 +672,9 @@ function svg(tag, attrs = {}, parent) {
   return el;
 }
 
+/* Ancho real del contenedor: el SVG se dibuja a escala 1 para que el texto mida lo que dice el CSS. */
+const width = (host) => Math.max(300, Math.round(host.clientWidth || 640));
+
 function niceDomain(lo, hi, pad = 0.06) {
   const span = hi - lo || 0.1;
   return [lo - span * pad, hi + span * pad];
@@ -655,9 +693,9 @@ function drawScatter() {
   const host = $("#scatter");
   const names = modelOrder();
   const yKey = state.scatterY;
-  const W = 640;
-  const H = 420;
-  const m = { t: 16, r: 150, b: 46, l: 50 };
+  const W = width(host);
+  const H = Math.round(Math.min(440, Math.max(340, W * 0.72)));
+  const m = { t: 16, r: W < 480 ? 124 : 150, b: 46, l: 50 };
   const xs = names.map((n) => summaryOf(n).image_auroc);
   const ys = names.map((n) => summaryOf(n)[yKey]);
   // El eje x se ajusta a las medias: la desviación de DRAEM-Ref aplastaría al resto.
@@ -729,9 +767,9 @@ function drawDots() {
   const names = modelOrder()
     .filter((n) => summaryOf(n)[key])
     .sort((a, b) => (meta.up === false ? 1 : -1) * (summaryOf(a)[key].mean - summaryOf(b)[key].mean));
-  const W = 640;
+  const W = width(host);
   const row = 30;
-  const m = { t: 10, r: 66, b: 34, l: 150 };
+  const m = { t: 10, r: 66, b: 34, l: W < 480 ? 128 : 150 };
   const H = m.t + m.b + row * names.length;
   const all = names.flatMap((n) => [summaryOf(n)[key].low, summaryOf(n)[key].high, ...summaryOf(n)[key].values]).filter(Number.isFinite);
   const d = niceDomain(Math.min(...all), Math.max(...all), 0.05);
@@ -781,19 +819,22 @@ function drawResultsTable() {
   if (key) names = names.slice().sort((a, b) => dir * ((summaryOf(a)[key]?.mean ?? -1) - (summaryOf(b)[key]?.mean ?? -1)));
   const groups = { Imagen: 0, Píxel: 0 };
   TABLE_COLUMNS.forEach((k) => (groups[METRICS[k].group] += 1));
+  // Sin orden elegido, las filas se agrupan por familia; al ordenar, se mezclan.
+  const row = (n) => `<tr><th scope="row" title="${esc(state.byName[n]?.description ?? "")}">${esc(label(n))}${
+    key ? `<span class="fam-tag">${isSup(n) ? "S" : "NS"}</span>` : ""
+  }</th>${TABLE_COLUMNS.map((k) => cell(summaryOf(n)[k], k)).join("")}</tr>`;
+  const section = (title) => `<tr class="section"><th colspan="${TABLE_COLUMNS.length + 1}">${title}</th></tr>`;
+  const body = key
+    ? names.map(row).join("")
+    : section("Supervisados") + names.filter(isSup).map(row).join("") + section("No supervisados") + names.filter((n) => !isSup(n)).map(row).join("");
   table.innerHTML = `
     <thead>
-      <tr class="group-row"><th colspan="2"></th><th colspan="${groups.Imagen}" class="group">Imagen · umbral de VAL</th><th colspan="${groups.Píxel}" class="group">Píxel</th></tr>
-      <tr><th>Modelo</th><th>Familia</th>${TABLE_COLUMNS.map(
-        (k) => `<th class="num sortable ${key === k ? (dir > 0 ? "asc" : "desc") : ""}" data-key="${k}" tabindex="0" aria-sort="${key === k ? (dir > 0 ? "ascending" : "descending") : "none"}">${METRICS[k].name}</th>`,
+      <tr class="group-row"><th></th><th colspan="${groups.Imagen}" class="group">Imagen · umbral de VAL</th><th colspan="${groups.Píxel}" class="group">Píxel</th></tr>
+      <tr><th>Modelo</th>${TABLE_COLUMNS.map(
+        (k) => `<th class="num sortable ${key === k ? (dir > 0 ? "asc" : "desc") : ""}" data-key="${k}" tabindex="0" aria-sort="${key === k ? (dir > 0 ? "ascending" : "descending") : "none"}">${METRICS[k].short ?? METRICS[k].name}</th>`,
       ).join("")}</tr>
     </thead>
-    <tbody>${names
-      .map(
-        (n) => `<tr><th scope="row">${esc(label(n))}<small>${esc(state.byName[n]?.description ?? "")}</small></th>
-        <td><span class="fam-label">${family(n)}</span></td>${TABLE_COLUMNS.map((k) => cell(summaryOf(n)[k], k)).join("")}</tr>`,
-      )
-      .join("")}</tbody>`;
+    <tbody>${body}</tbody>`;
   $$("th.sortable", table).forEach((th) => {
     const sort = () => {
       const k = th.dataset.key;
@@ -808,10 +849,9 @@ function drawResultsTable() {
 function drawCostTable() {
   const cols = ["fit_minutes", "latency_p50_ms", "latency_p95_ms", "images_per_second", "peak_reserved_gib", "inference_peak_gib"];
   const names = modelOrder().slice().sort((a, b) => summaryOf(a).latency_p50_ms.mean - summaryOf(b).latency_p50_ms.mean);
-  const max = Object.fromEntries(cols.map((k) => [k, Math.max(...names.map((n) => summaryOf(n)[k]?.mean ?? 0))]));
   $("#cost-table").innerHTML = `
     <thead><tr><th>Modelo</th>${cols
-      .map((k) => `<th class="num">${METRICS[k].name}${METRICS[k].unit ? ` <span class="unit">${METRICS[k].unit}</span>` : ""}</th>`)
+      .map((k) => `<th class="num">${METRICS[k].short ?? METRICS[k].name}${METRICS[k].unit ? ` <span class="unit">${METRICS[k].unit}</span>` : ""}</th>`)
       .join("")}</tr></thead>
     <tbody>${names
       .map(
@@ -819,8 +859,8 @@ function drawCostTable() {
           .map((k) => {
             const s = summaryOf(n)[k];
             if (!s) return `<td class="num muted">—</td>`;
-            const w = max[k] ? (100 * s.mean) / max[k] : 0;
-            return `<td class="num"><span class="bar-cell"><span class="ctrack"><span class="cbar" style="width:${w}%"></span></span><span>${fmt(s.mean, METRICS[k].d)}</span></span></td>`;
+            const top = Math.abs(s.mean - best(k, names)) < 1e-9;
+            return `<td class="num ${top ? "best" : ""}">${fmt(s.mean, METRICS[k].d)}</td>`;
           })
           .join("")}</tr>`,
       )
@@ -832,7 +872,7 @@ function drawCostTable() {
 function drawOverlap() {
   const key = state.overlapMetric;
   const names = [...new Set(state.study.overlap.map((o) => o.model))].sort((a, b) => summaryOf(b)[key].mean - summaryOf(a)[key].mean);
-  const W = 640;
+  const W = width($("#overlap"));
   const row = 40;
   const m = { t: 8, r: 70, b: 32, l: 120 };
   const H = m.t + m.b + row * names.length;
@@ -878,9 +918,9 @@ function drawOverlap() {
 function drawForest() {
   const metric = state.pairedMetric;
   const rows = state.study.paired.filter((p) => p.metric === metric);
-  const W = 640;
+  const W = width($("#forest"));
   const row = 44;
-  const m = { t: 22, r: 92, b: 34, l: 230 };
+  const m = { t: 22, r: 92, b: 34, l: W < 480 ? 150 : 190 };
   const H = m.t + m.b + row * rows.length;
   const lim = Math.max(0.1, ...rows.flatMap((r) => [Math.abs(r.low), Math.abs(r.high)])) * 1.1;
   const x = (v) => m.l + ((v + lim) / (2 * lim)) * (W - m.l - m.r);
@@ -889,16 +929,16 @@ function drawForest() {
     svg("line", { x1: x(v), x2: x(v), y1: m.t, y2: H - m.b, class: v === 0 ? "zero" : "grid" }, root);
     svg("text", { x: x(v), y: H - m.b + 18, class: "tick", "text-anchor": "middle" }, root).textContent = `${v > 0 ? "+" : ""}${fmt(100 * v, 0)}`;
   }
-  svg("text", { x: x(-lim), y: 12, class: "axis-title" }, root).textContent = "← favorece a B";
-  svg("text", { x: x(lim), y: 12, class: "axis-title", "text-anchor": "end" }, root).textContent = "favorece a A →";
+  svg("text", { x: x(-lim), y: 12, class: "axis-title" }, root).textContent = "← mejor el segundo";
+  svg("text", { x: x(lim), y: 12, class: "axis-title", "text-anchor": "end" }, root).textContent = "mejor el primero →";
   rows.forEach((r, i) => {
     const cy = m.t + row * i + row / 2;
     const clear = r.low > 0 || r.high < 0;
     const g = svg("g", { class: `forest-row ${clear ? "clear" : ""}` }, root);
     svg("rect", { x: 0, y: cy - row / 2, width: W, height: row, class: "hit" }, g);
     const t = svg("text", { x: m.l - 14, y: cy - 2, class: "row-label", "text-anchor": "end" }, g);
-    t.textContent = `${label(r.left)} − ${label(r.right)}`;
-    svg("text", { x: m.l - 14, y: cy + 13, class: "row-sub", "text-anchor": "end" }, g).textContent = `${r.images} imágenes`;
+    t.textContent = label(r.left);
+    svg("text", { x: m.l - 14, y: cy + 13, class: "row-sub", "text-anchor": "end" }, g).textContent = `frente a ${label(r.right)}`;
     svg("line", { x1: x(r.low), x2: x(r.high), y1: cy, y2: cy, class: "ci" }, g);
     svg("rect", { x: x(r.delta) - 5, y: cy - 5, width: 10, height: 10, class: "est", transform: `rotate(45 ${x(r.delta)} ${cy})` }, g);
     svg("text", { x: W - m.r + 12, y: cy + 4, class: "row-value" }, g).textContent = `${signed(100 * r.delta, 1)} pp`;
@@ -1007,7 +1047,7 @@ async function loadStudy() {
   if (!response.ok) throw new Error("Sin datos del estudio");
   state.study = await response.json();
   state.summary = buildSummary(state.study);
-  $("#foot-hash").textContent = `Conjunto ${state.study.dataset_hash.slice(0, 12)}`;
+  $("#foot-hash").textContent = `conjunto ${state.study.dataset_hash.slice(0, 12)}`;
   const select = $("#metric-select");
   const groups = {};
   for (const [key, meta] of Object.entries(METRICS)) if (modelOrder().some((n) => summaryOf(n)[key])) (groups[meta.group] ??= []).push([key, meta]);
@@ -1018,16 +1058,23 @@ async function loadStudy() {
     state.metric = select.value;
     drawDots();
   });
+  placeholders();
   drawKpis();
-  drawScatter();
-  drawDots();
   drawResultsTable();
   drawCostTable();
-  drawOverlap();
-  drawForest();
+  drawCharts();
   drawDates();
   drawWindows();
 }
+
+let resizeTimer;
+let lastWidth = window.innerWidth;
+window.addEventListener("resize", () => {
+  if (window.innerWidth === lastWidth || !state.summary) return;
+  lastWidth = window.innerWidth;
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(drawCharts, 120);
+});
 
 route();
 syncLayerControls();

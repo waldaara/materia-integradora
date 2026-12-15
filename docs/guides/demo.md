@@ -16,7 +16,7 @@ La página tiene cuatro secciones:
 | `apps/api/` | API FastAPI que carga los pesos y ejecuta la inferencia |
 | `apps/api/models.json` | Corrida elegida para cada modelo |
 | `results/studies/` | Resúmenes de TEST y análisis que la página muestra en Resultados y Análisis |
-| `apps/web/` | Página estática (HTML, CSS y JS sin compilación) que sirve la misma API |
+| `apps/web/` | Página estática (HTML, CSS y JS sin compilación) que sirve la misma API, con la tipografía Geist incluida en `fonts/` (licencia OFL) |
 | `Dockerfile`, `compose.yaml` | Imagen de la demo y arranque con GPU |
 
 ## Qué modelos usa
