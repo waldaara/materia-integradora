@@ -1,20 +1,18 @@
 \documentclass[conference]{IEEEtran}
 \IEEEoverridecommandlockouts
-% La línea anterior solo se necesita para declarar financiamiento en la primera nota al pie.
+% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
-\usepackage[spanish,es-tabla,es-nodecimaldot,es-noshorthands]{babel}
 \usepackage{cite}
 \usepackage{amsmath,amssymb,amsfonts}
 \usepackage{graphicx}
 \usepackage{array}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
-\renewcommand{\IEEEkeywordsname}{Palabras clave}
 
 \begin{document}
 
-\title{Desarrollo de una plataforma inteligente para la detección y localización de anomalías visuales en componentes industriales mediante aprendizaje profundo}
+\title{Development of an Intelligent Platform for the Detection and Localization of Visual Anomalies in Industrial Components Using Deep Learning}
 
 \author{\IEEEauthorblockN{1\textsuperscript{st} Walter D. Aragundy-Yánez}
 \IEEEauthorblockA{\textit{Facultad de Ingeniería en Electricidad y Computación} \\
@@ -38,49 +36,49 @@ plsuarez@espol.edu.ec}
 \maketitle
 
 \begin{abstract}
-La inspección visual de tapas de hojalata exige decidir si una pieza es defectuosa y señalar la región que justifica su rechazo. Este trabajo mide la distancia entre ambas tareas en un conjunto industrial de 848 fotografías con máscaras por píxel, cuyas particiones de entrenamiento, validación y prueba se conservaron sin redistribuir. Se compararon cuatro detectores de anomalías entrenados solo con piezas normales, PatchCore, EfficientAD-S, DRAEM y Dinomaly, con seis configuraciones adicionales: SuperSimpleNet en sus regímenes no supervisado y supervisado, y los segmentadores U-Net, SegFormer, DeepLabV3+ y UPerNet. Cada configuración se entrenó con tres semillas, sus umbrales se fijaron en validación y las treinta corridas se evaluaron sobre las mismas 87 imágenes de prueba con un único evaluador. Los cuatro detectores alcanzaron un área bajo la curva ROC por imagen entre 0,959 y 0,997, pero su precisión promedio por píxel quedó entre 0,032 y 0,113. Con máscaras de entrenamiento, la precisión promedio por píxel llegó a 0,511 y el área bajo la curva de solapamiento por región a 0,821, aunque el coeficiente de Dice con corte fijo no superó 0,50. Procesar PatchCore por ventanas sin reconstruir su banco de memoria empeoró su localización en las tres semillas. Los resultados muestran que una clasificación casi perfecta puede coexistir con mapas de anomalía poco útiles para el inspector.
+Visual inspection of tinplate lids requires deciding whether a part is defective and showing the region that justifies its rejection. This work measures the gap between these two tasks on an industrial dataset of 848 photographs with pixel-level masks, whose training, validation, and test partitions were kept as delivered. Four anomaly detectors trained on normal parts only, PatchCore, EfficientAD-S, DRAEM, and Dinomaly, were compared with six additional configurations: SuperSimpleNet in its unsupervised and supervised regimes, and the U-Net, SegFormer, DeepLabV3+, and UPerNet segmentation networks. Each configuration was trained with three seeds, its thresholds were set on validation data, and all thirty runs were evaluated on the same 87 test images with a single evaluator. The four detectors reached an image-level area under the ROC curve between 0.959 and 0.997, yet their pixel-level average precision ranged only from 0.032 to 0.113. With training masks, pixel-level average precision rose to 0.511 and the area under the per-region overlap curve to 0.821, although the Dice coefficient at a fixed cutoff did not exceed 0.50. Processing PatchCore with tiles, without rebuilding its memory bank, degraded its localization for all three seeds. The results show that near-perfect classification can coexist with anomaly maps of limited use to an inspector.
 \end{abstract}
 
 \begin{IEEEkeywords}
-detección de anomalías visuales, inspección industrial, segmentación de defectos, evaluación reproducible, hojalata
+visual anomaly detection, industrial inspection, defect segmentation, reproducible evaluation, tinplate
 \end{IEEEkeywords}
 
-\section{Introducción}
+\section{Introduction}
 
-La inspección automática por visión reemplaza o complementa una revisión manual lenta y sujeta a la fatiga del operario \cite{czimmermann2020}. En líneas bien controladas los defectos son escasos, pequeños y variados, lo que dificulta reunir ejemplos etiquetados de cada tipo. La detección de anomalías aborda esta limitación con un modelo de la normalidad aprendido a partir de piezas correctas \cite{ruff2021,liu2024}. Sobre MVTec AD \cite{bergmann2019,bergmann2021}, métodos basados en memoria de características \cite{roth2022}, destilación \cite{batzner2024}, anomalías simuladas \cite{zavrtanik2021} y Transformers autosupervisados \cite{guo2025} superan el 99\,\% de AUROC por imagen en muchas categorías. MVTec AD 2 muestra, sin embargo, que ese desempeño cae ante defectos pequeños y cambios de iluminación \cite{heckler2026}.
+Automated visual inspection replaces or complements manual review, which is slow and subject to operator fatigue \cite{czimmermann2020}. On well-controlled production lines defects are rare, small, and varied, which makes it hard to collect labeled examples of every type. Anomaly detection addresses this limitation with a model of normality learned from defect-free parts \cite{ruff2021,liu2024}. On MVTec AD \cite{bergmann2019,bergmann2021}, methods based on feature memory \cite{roth2022}, distillation \cite{batzner2024}, simulated anomalies \cite{zavrtanik2021}, and self-supervised Transformers \cite{guo2025} exceed 99\% image-level AUROC in many categories. MVTec AD 2, however, shows that this performance drops for small defects and lighting changes \cite{heckler2026}.
 
-Para un inspector, la decisión de rechazo es solo la mitad de la salida útil. La otra mitad es el mapa que indica dónde está la falla y permite verificar la decisión o descartar una falsa alarma. Los conjuntos de referencia distinguen ambas tareas \cite{bergmann2021}, pero los estudios de aplicación suelen reportar sobre todo la métrica por imagen. Cuando además se dispone de máscaras de defectos reales, la pregunta práctica cambia: ¿cuánto mejora la localización si se usan esas máscaras, y a qué costo?
+For an inspector, the rejection decision is only half of the useful output. The other half is the map that shows where the defect lies, which lets the inspector verify the decision or dismiss a false alarm. Benchmarks distinguish both tasks \cite{bergmann2021}, but application studies often report mainly the image-level metric. When masks of real defects are also available, the practical question changes: how much does localization improve when those masks are used, and at what cost?
 
-Este trabajo estudia esa pregunta en tapas industriales de hojalata. Sus contribuciones son:
+This work studies that question on industrial tinplate lids. Its contributions are:
 \begin{itemize}
-\item Una comparación controlada de diez configuraciones, con tres semillas cada una, que comparten datos congelados, calibración en validación, prueba real y evaluador de mapas.
-\item Una cuantificación de la brecha entre detección y localización. Los detectores no supervisados ordenan casi perfectamente las imágenes, pero su precisión promedio por píxel no supera 0,12.
-\item Una medida del efecto de las máscaras dentro de una misma familia, SuperSimpleNet, y del solapamiento binario que alcanzan cuatro segmentadores supervisados.
-\item Un diagnóstico negativo sobre el procesamiento por ventanas en PatchCore y un análisis de errores que muestra cómo el F1 puede ocultar el rechazo de piezas buenas.
+\item A controlled comparison of ten configurations, three seeds each, that share frozen data, validation-based calibration, a real test set, and a single map evaluator.
+\item A quantification of the gap between detection and localization. Unsupervised detectors rank images almost perfectly, but their pixel-level average precision does not exceed 0.12.
+\item A measurement of the effect of masks within a single family, SuperSimpleNet, and of the binary overlap reached by four supervised segmentation networks.
+\item A negative diagnostic on tiled processing for PatchCore and an error analysis that shows how F1 can hide the rejection of good parts.
 \end{itemize}
 
-\section{Trabajos relacionados}
+\section{Related Work}
 
-\textit{Detección no supervisada.} Los métodos basados en características comparan parches de una red preentrenada con un modelo de la normalidad. PaDiM ajusta una gaussiana por posición \cite{defard2021} y PatchCore consulta el vecino más cercano en un banco de memoria submuestreado \cite{roth2022}. Los esquemas de profesor y estudiante interpretan la discrepancia entre redes como anomalía; EfficientAD los lleva a latencias de milisegundos \cite{batzner2024}. DRAEM aprende a segmentar anomalías simuladas con ruido de Perlin y texturas externas \cite{zavrtanik2021}, en la línea de CutPaste \cite{li2021}. Dinomaly reconstruye características de un codificador DINOv2 congelado \cite{guo2025,oquab2024}. Anomalib reúne implementaciones de referencia de estos métodos \cite{akcay2022}.
+\textit{Unsupervised detection.} Feature-based methods compare patches from a pretrained network with a model of normality. PaDiM fits a Gaussian per position \cite{defard2021} and PatchCore queries the nearest neighbor in a subsampled memory bank \cite{roth2022}. Teacher--student schemes interpret the discrepancy between networks as an anomaly; EfficientAD brings them to millisecond-level latencies \cite{batzner2024}. DRAEM learns to segment anomalies simulated with Perlin noise and external textures \cite{zavrtanik2021}, in the line of CutPaste \cite{li2021}. Dinomaly reconstructs features of a frozen DINOv2 encoder \cite{guo2025,oquab2024}. Anomalib provides reference implementations of these methods \cite{akcay2022}.
 
-\textit{Supervisión con defectos reales.} SuperSimpleNet admite entrenamiento con normales o con defectos anotados dentro de la misma arquitectura \cite{ssn2024}. Los segmentadores semánticos generales, como U-Net \cite{unet2015}, DeepLabV3+ \cite{deeplab2018}, UPerNet \cite{upernet2018} y SegFormer \cite{segformer2021}, aprenden directamente la máscara cuando existen anotaciones por píxel.
+\textit{Supervision with real defects.} SuperSimpleNet supports training with normal images only or with annotated defects within the same architecture \cite{ssn2024}. General semantic segmentation networks, such as U-Net \cite{unet2015}, DeepLabV3+ \cite{deeplab2018}, UPerNet \cite{upernet2018}, and SegFormer \cite{segformer2021}, learn the mask directly when pixel-level annotations exist.
 
-\textit{Evaluación.} El AU-PRO pondera por igual cada región defectuosa \cite{bergmann2021}, mientras que la precisión promedio es más informativa que la curva ROC cuando la clase positiva es rara \cite{saito2015}. Las recomendaciones de Metrics Reloaded piden elegir las métricas según la estructura del problema y no por costumbre \cite{maierhein2024}. La filtración entre entrenamiento y prueba es una fuente documentada de resultados optimistas \cite{kapoor2023}, y la variación entre semillas debe medirse antes de declarar diferencias \cite{bouthillier2021}.
+\textit{Evaluation.} AU-PRO weighs every defective region equally \cite{bergmann2021}, while average precision is more informative than the ROC curve when the positive class is rare \cite{saito2015}. The Metrics Reloaded recommendations call for choosing metrics according to the structure of the problem rather than by convention \cite{maierhein2024}. Leakage between training and test data is a documented source of optimistic results \cite{kapoor2023}, and variation across seeds must be measured before claiming differences \cite{bouthillier2021}.
 
-\section{Datos y protocolo}
+\section{Data and Protocol}
 
-\subsection{Conjunto de tapas}
+\subsection{Lid Dataset}
 
-Se usó la versión 4 de un proyecto de Roboflow con 848 fotografías de tapas de hojalata. Las anotaciones son polígonos de una sola clase de defecto. La unión de los polígonos de cada imagen forma su máscara binaria y una máscara vacía define la etiqueta normal. Resultan 736 imágenes defectuosas y 112 normales. Se conservó la partición del proveedor (Tabla~\ref{tab:split}) y se congeló con una huella SHA-256 de sus metadatos. Ninguna captura de origen aparece en dos particiones. La etiqueta común impide estimar el desempeño por tipo de defecto.
+Version 4 of a Roboflow project with 848 photographs of tinplate lids was used. Annotations are polygons of a single defect class. The union of the polygons of each image forms its binary mask, and an empty mask defines the normal label. This yields 736 defective and 112 normal images. The provider's partition was preserved (Table~\ref{tab:split}) and frozen with a SHA-256 fingerprint of its metadata. No source capture appears in two partitions. The single label prevents estimating performance by defect type.
 
 \begin{table}[!t]
 \renewcommand{\arraystretch}{1.2}
-\caption{Composición de las particiones}
+\caption{Composition of the Partitions}
 \label{tab:split}
 \centering
 \begin{tabular}{lrrr}
 \hline
-Partición & Normales & Defectuosas & Total \\
+Partition & Normal & Defective & Total \\
 \hline
 TRAIN & 85 & 563 & 648 \\
 VAL & 15 & 98 & 113 \\
@@ -89,82 +87,83 @@ TEST & 12 & 75 & 87 \\
 \end{tabular}
 \end{table}
 
-Los nombres de archivo contienen la fecha de captura. TEST reúne imágenes del 21 de mayo, el 17 de junio y el 12 de julio de 2024, y las tres fechas también aparecen en TRAIN. Todas las normales de VAL y TEST provienen del 12 de julio. Estas condiciones limitan la extrapolación a una sesión nueva y se discuten en la Sección~\ref{sec:threats}.
+File names contain the capture date. TEST holds images from May 21, June 17, and July 12, 2024, and all three dates also appear in TRAIN. Every normal image in VAL and TEST comes from July 12. These conditions limit extrapolation to a new session and are discussed in Section~\ref{sec:threats}.
 
-\subsection{Configuraciones}
+\subsection{Configurations}
 
-Los cuatro detectores del protocolo principal se entrenaron con las 85 normales de TRAIN mediante Anomalib 2.6.2 \cite{akcay2022}, cada uno con su resolución nativa para no perjudicar selectivamente a ningún método. PatchCore usó Wide ResNet-50-2 \cite{zagoruyko2016} con las capas 2 y 3 y un submuestreo del 10\,\% a $256\times256$. EfficientAD-S se ajustó durante 70\,000 pasos y DRAEM durante 700 épocas, ambos a $256\times256$. Dinomaly usó ViT-Base/14 con registros, redimensionado a $448\times448$, recorte central de $392\times392$ y 5\,000 pasos. Se entrenó en FP32 porque con precisión mixta la pérdida divergió en la referencia pública.
+The four detectors of the main protocol were trained on the 85 normal TRAIN images with Anomalib 2.6.2 \cite{akcay2022}, each at its native resolution so that no method was selectively penalized. PatchCore used Wide ResNet-50-2 \cite{zagoruyko2016} with layers 2 and 3 and 10\% coreset subsampling at $256\times256$. EfficientAD-S was trained for 70\,000 steps and DRAEM for 700 epochs, both at $256\times256$. Dinomaly used ViT-Base/14 with registers, resizing to $448\times448$, a $392\times392$ center crop, and 5\,000 steps. It was trained in FP32 because the loss diverged with mixed precision on the public benchmark.
 
-La extensión supervisada añadió seis configuraciones a $256\times256$. SuperSimpleNet se entrenó durante 300 épocas con lote 8, una vez solo con normales y otra con las 648 imágenes de TRAIN y sus máscaras. Los segmentadores U-Net con ResNet-34, DeepLabV3+ con ResNet-50, SegFormer con MiT-B2 y UPerNet con ConvNeXt-Tiny partieron de pesos de ImageNet. Se ajustaron durante 50 épocas con lote 8, AdamW, tasa de aprendizaje y decaimiento de $10^{-4}$, pérdida de entropía cruzada binaria más Dice, sin aumento de datos. Su puntuación por imagen es el máximo del mapa de probabilidad.
+The supervised extension added six configurations at $256\times256$. SuperSimpleNet was trained for 300 epochs with batch size 8, once with normal images only and once with all 648 TRAIN images and their masks. The U-Net with ResNet-34, DeepLabV3+ with ResNet-50, SegFormer with MiT-B2, and UPerNet with ConvNeXt-Tiny segmenters started from ImageNet weights. They were trained for 50 epochs with batch size 8, AdamW, a learning rate and weight decay of $10^{-4}$, and a binary cross-entropy plus Dice loss, without data augmentation. Their image score is the maximum of the probability map.
 
-Todas las configuraciones usaron las semillas 17, 29 y 43, salvo DRAEM, que reemplazó la 29 por la 61 tras dos divergencias numéricas. La semilla de reemplazo se fijó antes de observar sus resultados. Las corridas se ejecutaron en una NVIDIA RTX 2080 Ti de 11\,GB con un entorno congelado por archivo de bloqueo. Cada corrida registra configuración, semilla, revisión del código, versiones y huellas de pesos y datos.
+All configurations used seeds 17, 29, and 43, except DRAEM, which replaced seed 29 with seed 61 after two numerical divergences. The replacement seed was fixed before its results were observed. Runs were executed on an NVIDIA RTX 2080 Ti with 11\,GB and an environment frozen by a lock file. Each run records its configuration, seed, code revision, versions, and the fingerprints of weights and data.
 
-\subsection{Calibración y evaluación}
+\subsection{Calibration and Evaluation}
 
-El umbral de cada corrida maximiza el F1 por imagen en VAL; en empate se elige el menor. Los pesos, los umbrales y la selección de corridas se congelaron antes de evaluar TEST, que se usó una sola vez por plan. Las métricas por imagen son I-AUROC, F1 y especificidad. Para la localización, cada mapa se proyectó por interpolación bilineal y cada máscara por vecino más cercano sobre un campo común de $392\times392$, el recorte central de una cuadrícula de $448\times448$. En ese campo se calcularon P-AUROC, P-AP y AU-PRO con 65\,536 niveles de puntuación. El solapamiento por región en el umbral $t$ es
+The threshold of each run maximizes image-level F1 on VAL; ties are broken toward the lowest value. Weights, thresholds, and the run selection were frozen before evaluating TEST, which was used once per plan. Image-level metrics are I-AUROC, F1, and specificity. For localization, each map was projected with bilinear interpolation and each mask with nearest-neighbor interpolation onto a common $392\times392$ field, the center crop of a $448\times448$ grid. P-AUROC, P-AP, and AU-PRO were computed on that field with 65\,536 score levels. The per-region overlap at threshold $t$ is
 \begin{equation}
 \mathrm{PRO}(t)=\frac{1}{K}\sum_{k=1}^{K}\frac{|P_t\cap C_k|}{|C_k|},
 \label{eq:pro}
 \end{equation}
-donde $C_k$ es la $k$-ésima región conexa de ocho vecinos y $P_t$ el conjunto de píxeles con puntuación mayor o igual a $t$. El AU-PRO integra \eqref{eq:pro} hasta una tasa de falsos positivos de 0,30 y se normaliza por ese límite \cite{bergmann2021}. Las 75 imágenes defectuosas de TEST conservan píxeles de defecto dentro del campo común.
+where $C_k$ is the $k$-th eight-connected region and $P_t$ is the set of pixels with a score greater than or equal to $t$. AU-PRO integrates \eqref{eq:pro} up to a false positive rate of 0.30 and is normalized by that limit \cite{bergmann2021}. All 75 defective TEST images retain defect pixels within the common field.
 
-Para los segmentadores se midió además el contorno binario con corte fijo de 0,5. Si $A$ y $B$ reúnen los píxeles predichos y anotados de las 87 imágenes, se usan el coeficiente de Dice \cite{dice1945} y la intersección sobre la unión \cite{jaccard1912}:
+For the segmentation networks, the binary contour was also measured with a fixed cutoff of 0.5. If $A$ and $B$ collect the predicted and annotated pixels of the 87 images, the Dice coefficient \cite{dice1945} and the intersection over union \cite{jaccard1912} are
 \begin{equation}
 \mathrm{Dice}=\frac{2|A\cap B|}{|A|+|B|},\qquad \mathrm{IoU}=\frac{|A\cap B|}{|A\cup B|}.
 \label{eq:dice}
 \end{equation}
-Los conteos se acumulan sobre todas las imágenes, incluidas las normales. El corte no se ajustó con TEST. La latencia es la mediana del modelo PyTorch con lote 1, tras diez llamadas de calentamiento y sin lectura ni preprocesamiento. Se informan media y desviación estándar muestral entre las tres semillas.
+Counts are accumulated over all images, including normal ones. The cutoff was not tuned on TEST. Latency is the median of the PyTorch model with batch size 1, after ten warm-up calls and excluding reading and preprocessing. Means and sample standard deviations across the three seeds are reported.
 
-\section{Resultados}
+\section{Results}
 
-\subsection{Verificación en la referencia pública}
+\subsection{Verification on the Public Benchmark}
 
-Antes de usar las tapas, cada implementación se ejecutó sobre la categoría \textit{bottle} de MVTec AD. PatchCore obtuvo 100,0, 98,5 y 94,4 puntos de I-AUROC, P-AUROC y AU-PRO frente a 100,0, 98,6 y 96,1 publicados \cite{roth2022}. Dinomaly obtuvo 100,0, 99,1, 96,8 y 86,6 de P-AP frente a 100,0, 99,2, 96,6 y 88,6 del suplemento, que entrena con varias categorías \cite{guo2025supp}. DRAEM quedó lejos de su artículo: 94,4 de I-AUROC y 49,5 de P-AP frente a 99,2 y 86,5 \cite{zavrtanik2021}. Dos ejecuciones con la misma semilla de ajuste dieron 76,5 y 94,4 de I-AUROC, de modo que su entrenamiento no fue determinista en este equipo. Sus resultados en las tapas deben leerse con esa reserva.
+Before using the lids, each implementation was run on the \textit{bottle} category of MVTec AD. PatchCore obtained 100.0, 98.5, and 94.4 points of I-AUROC, P-AUROC, and AU-PRO against the published 100.0, 98.6, and 96.1 \cite{roth2022}. Dinomaly obtained 100.0, 99.1, 96.8, and 86.6 of P-AP against 100.0, 99.2, 96.6, and 88.6 in its supplement, which trains on several categories \cite{guo2025supp}. DRAEM fell far from its paper: 94.4 I-AUROC and 49.5 P-AP against 99.2 and 86.5 \cite{zavrtanik2021}. Two runs with the same training seed gave 76.5 and 94.4 I-AUROC, so its training was not deterministic on this hardware. Its results on the lids must be read with that caveat.
 
-\subsection{Detección frente a localización}
+\subsection{Detection Versus Localization}
 
-La Tabla~\ref{tab:main} reúne las treinta corridas finales. Los cinco modelos entrenados solo con normales obtuvieron un I-AUROC de 0,959 a 0,998, pero ninguno superó 0,113 de P-AP ni 0,36 de AU-PRO. Dinomaly y EfficientAD-S quedaron empatados en I-AUROC: con 12 normales en TEST, invertir el orden de un solo par normal y defectuoso cambia el I-AUROC en $1/900$. Dinomaly encabezó la P-AP del grupo no supervisado. DRAEM obtuvo el mayor AU-PRO medio de ese grupo, 0,356, pero entre 0,249 y 0,510 según la semilla.
+Table~\ref{tab:main} gathers the thirty final runs. The five models trained on normal images only reached an I-AUROC between 0.959 and 0.998, yet none exceeded 0.113 P-AP or 0.36 AU-PRO. Dinomaly and EfficientAD-S tied in I-AUROC: with 12 normal TEST images, reversing the order of a single normal--defective pair changes I-AUROC by $1/900$. Dinomaly led P-AP within the unsupervised group. DRAEM obtained the highest mean AU-PRO of that group, 0.356, but ranged from 0.249 to 0.510 depending on the seed.
 
 \begin{table*}[!t]
 \renewcommand{\arraystretch}{1.2}
 \setlength{\tabcolsep}{4pt}
-\caption{Resultados en TEST: media $\pm$ desviación estándar de tres semillas}
+\caption{Results on TEST: Mean $\pm$ Standard Deviation Over Three Seeds}
 \label{tab:main}
 \centering
 \begin{tabular}{l c c c c c r r r}
 \hline
-Configuración & I-AUROC & F1 & P-AUROC & P-AP & AU-PRO & p50 (ms) & GiB & Ajuste (min) \\
+Configuration & I-AUROC & F1 & P-AUROC & P-AP & AU-PRO & p50 (ms) & GiB & Training (min) \\
 \hline
-\multicolumn{9}{l}{\textit{Solo imágenes normales}} \\
-PatchCore & 0,987 $\pm$ 0,003 & 0,970 $\pm$ 0,004 & 0,704 $\pm$ 0,000 & 0,053 $\pm$ 0,000 & 0,194 $\pm$ 0,006 & \textbf{24,8} & 1,35 & \textbf{0,3} \\
-EfficientAD-S & 0,996 $\pm$ 0,002 & 0,980 $\pm$ 0,007 & 0,756 $\pm$ 0,012 & 0,038 $\pm$ 0,010 & 0,336 $\pm$ 0,028 & 40,9 & \textbf{0,45} & 302 \\
-DRAEM & 0,959 $\pm$ 0,027 & 0,938 $\pm$ 0,016 & 0,720 $\pm$ 0,063 & 0,032 $\pm$ 0,014 & 0,356 $\pm$ 0,137 & 72,1 & 3,04 & 238 \\
-Dinomaly & 0,997 $\pm$ 0,001 & 0,985 $\pm$ 0,004 & 0,820 $\pm$ 0,001 & 0,113 $\pm$ 0,002 & 0,283 $\pm$ 0,005 & 42,7 & 2,10 & 23 \\
-SuperSimpleNet & 0,998 $\pm$ 0,001 & 0,985 $\pm$ 0,004 & 0,755 $\pm$ 0,003 & 0,065 $\pm$ 0,003 & 0,299 $\pm$ 0,012 & 44,9 & 5,65 & 28,9 \\
+\multicolumn{9}{l}{\textit{Normal images only}} \\
+PatchCore & 0.987 $\pm$ 0.003 & 0.970 $\pm$ 0.004 & 0.704 $\pm$ 0.000 & 0.053 $\pm$ 0.000 & 0.194 $\pm$ 0.006 & \textbf{24.8} & 1.35 & \textbf{0.3} \\
+EfficientAD-S & 0.996 $\pm$ 0.002 & 0.980 $\pm$ 0.007 & 0.756 $\pm$ 0.012 & 0.038 $\pm$ 0.010 & 0.336 $\pm$ 0.028 & 40.9 & \textbf{0.45} & 302 \\
+DRAEM & 0.959 $\pm$ 0.027 & 0.938 $\pm$ 0.016 & 0.720 $\pm$ 0.063 & 0.032 $\pm$ 0.014 & 0.356 $\pm$ 0.137 & 72.1 & 3.04 & 238 \\
+Dinomaly & 0.997 $\pm$ 0.001 & 0.985 $\pm$ 0.004 & 0.820 $\pm$ 0.001 & 0.113 $\pm$ 0.002 & 0.283 $\pm$ 0.005 & 42.7 & 2.10 & 23 \\
+SuperSimpleNet & 0.998 $\pm$ 0.001 & 0.985 $\pm$ 0.004 & 0.755 $\pm$ 0.003 & 0.065 $\pm$ 0.003 & 0.299 $\pm$ 0.012 & 44.9 & 5.65 & 28.9 \\
 \hline
-\multicolumn{9}{l}{\textit{Imágenes normales y defectuosas con máscaras}} \\
-SuperSimpleNet sup. & \textbf{1,000 $\pm$ 0,000} & \textbf{0,998 $\pm$ 0,004} & \textbf{0,941 $\pm$ 0,002} & 0,316 $\pm$ 0,003 & 0,643 $\pm$ 0,008 & 44,6 & 5,65 & 123 \\
-U-Net & 0,994 $\pm$ 0,003 & 0,972 $\pm$ 0,020 & 0,933 $\pm$ 0,005 & 0,482 $\pm$ 0,027 & \textbf{0,821 $\pm$ 0,019} & 26,8 & 1,40 & 5,0 \\
-DeepLabV3+ & 0,992 $\pm$ 0,002 & 0,963 $\pm$ 0,004 & 0,939 $\pm$ 0,004 & 0,508 $\pm$ 0,002 & 0,810 $\pm$ 0,004 & 34,9 & 1,73 & 6,2 \\
-SegFormer & 0,983 $\pm$ 0,028 & 0,989 $\pm$ 0,010 & 0,940 $\pm$ 0,004 & \textbf{0,511 $\pm$ 0,006} & 0,798 $\pm$ 0,016 & 41,3 & 2,10 & 9,7 \\
-UPerNet & 0,983 $\pm$ 0,015 & 0,974 $\pm$ 0,013 & 0,907 $\pm$ 0,005 & 0,493 $\pm$ 0,013 & 0,760 $\pm$ 0,056 & 26,8 & 3,30 & 13,9 \\
+\multicolumn{9}{l}{\textit{Normal and defective images with masks}} \\
+SuperSimpleNet sup. & \textbf{1.000 $\pm$ 0.000} & \textbf{0.998 $\pm$ 0.004} & \textbf{0.941 $\pm$ 0.002} & 0.316 $\pm$ 0.003 & 0.643 $\pm$ 0.008 & 44.6 & 5.65 & 123 \\
+U-Net & 0.994 $\pm$ 0.003 & 0.972 $\pm$ 0.020 & 0.933 $\pm$ 0.005 & 0.482 $\pm$ 0.027 & \textbf{0.821 $\pm$ 0.019} & 26.8 & 1.40 & 5.0 \\
+DeepLabV3+ & 0.992 $\pm$ 0.002 & 0.963 $\pm$ 0.004 & 0.939 $\pm$ 0.004 & 0.508 $\pm$ 0.002 & 0.810 $\pm$ 0.004 & 34.9 & 1.73 & 6.2 \\
+SegFormer & 0.983 $\pm$ 0.028 & 0.989 $\pm$ 0.010 & 0.940 $\pm$ 0.004 & \textbf{0.511 $\pm$ 0.006} & 0.798 $\pm$ 0.016 & 41.3 & 2.10 & 9.7 \\
+UPerNet & 0.983 $\pm$ 0.015 & 0.974 $\pm$ 0.013 & 0.907 $\pm$ 0.005 & 0.493 $\pm$ 0.013 & 0.760 $\pm$ 0.056 & 26.8 & 3.30 & 13.9 \\
 \hline
-\multicolumn{9}{l}{\footnotesize Semillas 17, 29 y 43; DRAEM usa 17, 43 y 61. GiB: memoria de GPU reservada máxima durante el ajuste. Ajuste: tiempo medio por semilla. Latencia y ajuste medidos en una RTX 2080 Ti.}
+\multicolumn{9}{l}{\footnotesize Seeds 17, 29, and 43; DRAEM uses 17, 43, and 61. GiB: peak GPU memory reserved during training. Training: mean time per seed. Latency and training measured on an RTX 2080 Ti.}
 \end{tabular}
 \end{table*}
 
-La brecha se reduce con supervisión. Los cuatro segmentadores alcanzaron P-AP de 0,482 a 0,511 y AU-PRO de 0,760 a 0,821, sin perder detección por imagen (Fig.~\ref{fig:gap}). Frente al mejor valor no supervisado, SegFormer aumentó la P-AP en 0,398 y U-Net el AU-PRO en 0,465. Estas diferencias comparan regímenes con información de entrenamiento distinta y no deben leerse como superioridad de una arquitectura. La comparación más limpia está dentro de SuperSimpleNet: con las mismas capas, resolución y semillas, el acceso a las máscaras elevó la P-AP de 0,065 a 0,316 y el AU-PRO de 0,299 a 0,643. El número de pasos también creció 7,36 veces, de 3\,300 a 24\,300, por lo que el efecto mezcla información y presupuesto.
+Supervision narrows the gap. The four segmentation networks reached a P-AP of 0.482 to 0.511 and an AU-PRO of 0.760 to 0.821 without losing image-level detection (Fig.~\ref{fig:gap}). Relative to the best unsupervised value, SegFormer increased P-AP by 0.398 and U-Net increased AU-PRO by 0.465. These differences compare regimes with different training information and should not be read as the superiority of an architecture. The cleanest comparison lies within SuperSimpleNet: with the same layers, resolution, and seeds, access to masks raised P-AP from 0.065 to 0.316 and AU-PRO from 0.299 to 0.643. The number of steps also grew 7.36 times, from 3\,300 to 24\,300, so the effect mixes information and budget.
 
 \begin{figure}[!t]
 \centering
 \begin{tikzpicture}
 \begin{axis}[
   width=\columnwidth, height=0.78\columnwidth,
-  xlabel={AU-PRO en TEST}, ylabel={I-AUROC en TEST},
+  xlabel={AU-PRO on TEST}, ylabel={I-AUROC on TEST},
   xmin=0.05, xmax=0.95, ymin=0.92, ymax=1.008,
   font=\footnotesize, clip=false,
-  xtick={0.2,0.4,0.6,0.8}, xticklabels={0{,}2,0{,}4,0{,}6,0{,}8},
-  ytick={0.92,0.94,0.96,0.98,1.00}, yticklabels={0{,}92,0{,}94,0{,}96,0{,}98,1{,}00},
+  xtick={0.2,0.4,0.6,0.8},
+  ytick={0.92,0.94,0.96,0.98,1.00},
+  yticklabel style={/pgf/number format/.cd, fixed, fixed zerofill, precision=2},
   grid=major, grid style={gray!20},
   legend style={at={(0.97,0.03)}, anchor=south east, font=\scriptsize},
   legend cell align=left]
@@ -178,7 +177,7 @@ La brecha se reduce con supervisión. Los cuatro segmentadores alcanzaron P-AP d
   0.283 0.997 0.005 0.001 \\
   0.299 0.998 0.012 0.001 \\
   };
-\addlegendentry{Solo normales}
+\addlegendentry{Normal images only}
 \addplot[only marks, mark=square*, mark size=1.6pt, black,
   error bars/.cd, x dir=both, x explicit, y dir=both, y explicit]
   table[x=x, y=y, x error=ex, y error=ey, row sep=\\]{
@@ -189,7 +188,7 @@ La brecha se reduce con supervisión. Los cuatro segmentadores alcanzaron P-AP d
   0.798 0.983 0.016 0.028 \\
   0.760 0.983 0.056 0.015 \\
   };
-\addlegendentry{Con máscaras}
+\addlegendentry{With masks}
 \node[font=\scriptsize, anchor=east] at (axis cs:0.180,0.987) {PatchCore};
 \node[font=\scriptsize, anchor=west] at (axis cs:0.372,0.993) {EfficientAD-S};
 \node[font=\scriptsize, anchor=north west] at (axis cs:0.360,0.957) {DRAEM};
@@ -202,138 +201,138 @@ La brecha se reduce con supervisión. Los cuatro segmentadores alcanzaron P-AP d
 \node[font=\scriptsize, anchor=north east] at (axis cs:0.745,0.979) {UPerNet};
 \end{axis}
 \end{tikzpicture}
-\caption{Detección frente a localización en TEST. Las barras indican la desviación estándar entre tres semillas. SSN corresponde a SuperSimpleNet.}
+\caption{Detection versus localization on TEST. Bars show the standard deviation over three seeds. SSN stands for SuperSimpleNet.}
 \label{fig:gap}
 \end{figure}
 
-La misma brecha aparece en el orden de los métodos. Entre la referencia pública y las tapas, el orden de los cuatro detectores tuvo un $\tau_b$ de Kendall \cite{kendall1938} de 0,707 en I-AUROC y de $-0{,}333$ en AU-PRO. El orden de localización obtenido en MVTec AD no se transfirió a este dominio.
+The same gap appears in the ranking of the methods. Between the public benchmark and the lids, the ranking of the four detectors had a Kendall $\tau_b$ \cite{kendall1938} of 0.707 for I-AUROC and $-0.333$ for AU-PRO. The localization ranking obtained on MVTec AD did not transfer to this domain.
 
-\subsection{Solapamiento binario de los segmentadores}
+\subsection{Binary Overlap of the Segmentation Networks}
 
-El campo común de TEST contiene 179\,083 píxeles de defecto, el 1,34\,\% del total. Con corte de 0,5, los cuatro segmentadores obtuvieron Dice de 0,477 a 0,492 e IoU de 0,313 a 0,327 (Tabla~\ref{tab:overlap}). La diferencia entre medias, 0,015 de Dice, es comparable a la desviación entre semillas de U-Net y menor que la de UPerNet. El orden tampoco coincide con el de la P-AP, porque el corte evalúa un solo punto de la curva de precisión y exhaustividad.
+The common TEST field contains 179\,083 defect pixels, 1.34\% of the total. With a cutoff of 0.5, the four segmentation networks obtained a Dice of 0.477 to 0.492 and an IoU of 0.313 to 0.327 (Table~\ref{tab:overlap}). The spread between means, 0.015 Dice, is comparable to the seed-to-seed deviation of U-Net and smaller than that of UPerNet. The ranking does not match the P-AP ranking either, because the cutoff evaluates a single point of the precision--recall curve.
 
 \begin{table}[!t]
 \renewcommand{\arraystretch}{1.2}
 \setlength{\tabcolsep}{3pt}
-\caption{Solapamiento en TEST con corte de 0,5}
+\caption{Overlap on TEST With a Cutoff of 0.5}
 \label{tab:overlap}
 \centering
 \begin{tabular}{l c c c c}
 \hline
-Modelo & Dice & IoU & Precisión & Exhaust. \\
+Model & Dice & IoU & Precision & Recall \\
 \hline
-U-Net & 0,492 $\pm$ 0,013 & 0,327 $\pm$ 0,012 & 0,439 & 0,564 \\
-SegFormer & 0,484 $\pm$ 0,002 & 0,319 $\pm$ 0,002 & 0,440 & 0,537 \\
-DeepLabV3+ & 0,482 $\pm$ 0,004 & 0,318 $\pm$ 0,004 & 0,440 & 0,534 \\
-UPerNet & 0,477 $\pm$ 0,022 & 0,313 $\pm$ 0,019 & 0,447 & 0,535 \\
+U-Net & 0.492 $\pm$ 0.013 & 0.327 $\pm$ 0.012 & 0.439 & 0.564 \\
+SegFormer & 0.484 $\pm$ 0.002 & 0.319 $\pm$ 0.002 & 0.440 & 0.537 \\
+DeepLabV3+ & 0.482 $\pm$ 0.004 & 0.318 $\pm$ 0.004 & 0.440 & 0.534 \\
+UPerNet & 0.477 $\pm$ 0.022 & 0.313 $\pm$ 0.019 & 0.447 & 0.535 \\
 \hline
-\multicolumn{5}{l}{\footnotesize Precisión y exhaustividad por píxel, media de tres semillas.}
+\multicolumn{5}{l}{\footnotesize Pixel-level precision and recall, mean over three seeds.}
 \end{tabular}
 \end{table}
 
-En once de las doce corridas el área predicha superó al área anotada. En promedio, algo menos de la mitad de los píxeles marcados eran defecto y se recuperó algo más de la mitad del área anotada. UPerNet fue el menos estable: marcó 151\,334 píxeles con la semilla 17 y 307\,158 con la 29. Un Dice cercano a 0,49 indica que, aun con supervisión completa, los contornos difieren de forma apreciable de los polígonos de referencia. Parte de esa diferencia puede provenir de la propia anotación, trazada con segmentos rectos y proyectada por vecino más cercano.
+In eleven of the twelve runs the predicted area exceeded the annotated area. On average, slightly fewer than half of the marked pixels were defects, and slightly more than half of the annotated area was recovered. UPerNet was the least stable: it marked 151\,334 pixels with seed 17 and 307\,158 with seed 29. A Dice close to 0.49 indicates that, even with full supervision, the predicted contours differ appreciably from the reference polygons. Part of that difference may come from the annotation itself, drawn with straight segments and projected with nearest-neighbor interpolation.
 
-\subsection{Diagnóstico de escala en PatchCore}
+\subsection{Scale Diagnostic for PatchCore}
 
-Si la resolución limitara la localización de PatchCore, procesar la imagen por partes debería mejorarla. Con los tres pesos congelados se comparó en VAL la vista completa, a $256\times256$ como en el ajuste, con cuatro ventanas de $256\times256$ extraídas de la imagen redimensionada a $448\times448$, con 64 píxeles de solapamiento por eje y promedio en la intersección. Las ventanas empeoraron las tres métricas en las tres semillas (Tabla~\ref{tab:windows}). La P-AP cayó un 41\,\% y el AU-PRO un 21\,\%.
+If resolution limited PatchCore's localization, processing the image in parts should improve it. With the three frozen weights, VAL was evaluated with the full view, at $256\times256$ as in training, and with four $256\times256$ tiles extracted from the image resized to $448\times448$, with a 64-pixel overlap per axis and averaging in the intersection. Tiles degraded all three metrics for all three seeds (Table~\ref{tab:windows}). P-AP fell by 41\% and AU-PRO by 21\%.
 
 \begin{table}[!t]
 \renewcommand{\arraystretch}{1.2}
-\caption{PatchCore en VAL: imagen completa frente a ventanas}
+\caption{PatchCore on VAL: Full Image Versus Tiles}
 \label{tab:windows}
 \centering
 \begin{tabular}{l c c c}
 \hline
-Vista & P-AUROC & P-AP & AU-PRO \\
+View & P-AUROC & P-AP & AU-PRO \\
 \hline
-Imagen completa & 0,739 & 0,069 & 0,282 \\
-Cuatro ventanas & 0,582 & 0,041 & 0,224 \\
+Full image & 0.739 & 0.069 & 0.282 \\
+Four tiles & 0.582 & 0.041 & 0.224 \\
 \hline
-Diferencia & $-0{,}157$ & $-0{,}028$ & $-0{,}058$ \\
+Difference & $-0.157$ & $-0.028$ & $-0.058$ \\
 \hline
-\multicolumn{4}{l}{\footnotesize Media de las semillas 17, 29 y 43; 98 imágenes y 1\,341 regiones.}
+\multicolumn{4}{l}{\footnotesize Mean of seeds 17, 29, and 43; 98 images and 1\,341 regions.}
 \end{tabular}
 \end{table}
 
-En PatchCore la semilla solo interviene en el submuestreo del banco, y las tres corridas difirieron en 0,004 o menos, por lo que no constituyen réplicas independientes. La explicación más probable es el cambio de escala: cada ventana muestra la tapa 1,75 veces más grande que las imágenes con las que se construyó el banco, de modo que también los parches normales se alejan de sus vecinos almacenados. El experimento descarta este montaje, no el procesamiento por ventanas en general. El ensamble por ventanas de Rolih \textit{et al.} construye un modelo por posición y a la misma escala de evaluación \cite{rolih2024}.
+In PatchCore the seed only affects the subsampling of the memory bank, and the three runs differed by 0.004 or less, so they are not independent replicates. The most likely explanation is the change of scale: each tile shows the lid 1.75 times larger than the images used to build the bank, so normal patches also move away from their stored neighbors. The experiment rules out this setup, not tiled processing in general. The tiled ensemble of Rolih \textit{et al.} builds one model per position at the evaluation scale \cite{rolih2024}.
 
-\subsection{Errores de decisión}
+\subsection{Decision Errors}
 
-La Tabla~\ref{tab:errors} acumula las decisiones de las tres corridas de cada configuración sobre las mismas 12 normales y 75 defectuosas. Todos los errores ocurrieron en la sesión del 12 de julio, la única con normales en TEST. Con la prevalencia de defectos de TEST, una regla que rechaza todas las tapas obtiene $F_1=150/162=0{,}926$. DRAEM con la semilla 61 produjo exactamente esa decisión, y con las semillas 17 y 43 rechazó 7 y 11 normales. Un F1 alto no garantiza un umbral útil.
+Table~\ref{tab:errors} accumulates the decisions of the three runs of each configuration on the same 12 normal and 75 defective images. All errors occurred in the July 12 session, the only one with normal TEST images. Given the defect prevalence of TEST, a rule that rejects every lid obtains $F_1=150/162=0.926$. DRAEM with seed 61 produced exactly that decision, and with seeds 17 and 43 it rejected 7 and 11 normal images. A high F1 does not guarantee a useful threshold.
 
 \begin{table}[!t]
 \renewcommand{\arraystretch}{1.2}
-\caption{Errores acumulados en las tres semillas}
+\caption{Errors Accumulated Over Three Seeds}
 \label{tab:errors}
 \centering
 \begin{tabular}{l r r r}
 \hline
-Configuración & FP / 36 & FN / 225 & Especificidad \\
+Configuration & FP / 36 & FN / 225 & Specificity \\
 \hline
-PatchCore & 12 & 2 & 66,7\,\% \\
-EfficientAD-S & 8 & 1 & 77,8\,\% \\
-DRAEM & 30 & 0 & 16,7\,\% \\
-Dinomaly & 6 & 1 & 83,3\,\% \\
-SuperSimpleNet & 7 & 0 & 80,6\,\% \\
+PatchCore & 12 & 2 & 66.7\% \\
+EfficientAD-S & 8 & 1 & 77.8\% \\
+DRAEM & 30 & 0 & 16.7\% \\
+Dinomaly & 6 & 1 & 83.3\% \\
+SuperSimpleNet & 7 & 0 & 80.6\% \\
 \hline
-SuperSimpleNet sup. & 0 & 1 & 100,0\,\% \\
-U-Net & 13 & 0 & 63,9\,\% \\
-DeepLabV3+ & 16 & 1 & 55,6\,\% \\
-SegFormer & 4 & 1 & 88,9\,\% \\
-UPerNet & 9 & 3 & 75,0\,\% \\
+SuperSimpleNet sup. & 0 & 1 & 100.0\% \\
+U-Net & 13 & 0 & 63.9\% \\
+DeepLabV3+ & 16 & 1 & 55.6\% \\
+SegFormer & 4 & 1 & 88.9\% \\
+UPerNet & 9 & 3 & 75.0\% \\
 \hline
 \end{tabular}
 \end{table}
 
-Para comparar especificidades se promedió el acierto por imagen entre semillas y se remuestrearon las mismas imágenes para ambos modelos, dentro de cada clase, con 10\,000 réplicas \cite{efron1979}. La ventaja de Dinomaly sobre EfficientAD-S fue de 5,6 puntos porcentuales, con intervalo del 95\,\% de $-22{,}3$ a $36{,}1$. Frente a DRAEM fue de 66,7 puntos, de 44,4 a 86,1. Con 12 normales, solo las diferencias grandes son distinguibles. Varios segmentadores con la mejor localización, como U-Net y DeepLabV3+, rechazaron más normales que Dinomaly, de modo que la mejor máscara no implica la mejor decisión por imagen.
+To compare specificities, per-image correctness was averaged across seeds and the same images were resampled for both models, within each class, with 10\,000 replicates \cite{efron1979}. Dinomaly's advantage over EfficientAD-S was 5.6 percentage points, with a 95\% interval from $-22.3$ to $36.1$. Against DRAEM it was 66.7 points, from 44.4 to 86.1. With 12 normal images, only large differences are distinguishable. Several segmentation networks with the best localization, such as U-Net and DeepLabV3+, rejected more normal images than Dinomaly, so the best mask does not imply the best image-level decision.
 
-\section{Discusión}
+\section{Discussion}
 
-\textit{La métrica de imagen no basta para elegir.} Los diez modelos superaron 0,95 de I-AUROC, pero su AU-PRO varió entre 0,19 y 0,82. Si la plataforma debe mostrar dónde está el defecto, la selección tiene que incluir una métrica por píxel acorde con la prevalencia. Con 1,34\,\% de píxeles positivos, la P-AP revela diferencias que el P-AUROC atenúa: PatchCore obtuvo 0,704 de P-AUROC con solo 0,053 de P-AP.
+\textit{Image-level metrics are not enough for model selection.} All ten models exceeded 0.95 I-AUROC, but their AU-PRO ranged from 0.19 to 0.82. If the platform must show where the defect is, selection must include a pixel-level metric suited to the prevalence. With 1.34\% positive pixels, P-AP reveals differences that P-AUROC attenuates: PatchCore obtained 0.704 P-AUROC with only 0.053 P-AP.
 
-\textit{Las máscaras son el recurso más valioso disponible.} En este dominio, anotar defectos reales produjo mejoras de localización mucho mayores que cualquier cambio de arquitectura no supervisada. Las ventajas entre segmentadores fueron pequeñas frente a su variación entre semillas, por lo que su elección puede basarse en costo y estabilidad. U-Net combina el mayor AU-PRO, 26,8\,ms de mediana y 5 minutos de ajuste por semilla, aunque su mediana de latencia varió de 7,1 a 41,0\,ms entre corridas.
+\textit{Masks are the most valuable available resource.} In this domain, annotating real defects produced much larger localization gains than any change of unsupervised architecture. Differences among segmentation networks were small relative to their seed-to-seed variation, so the choice among them can rest on cost and stability. U-Net combines the highest AU-PRO, a 26.8\,ms median latency, and 5 minutes of training per seed, although its median latency ranged from 7.1 to 41.0\,ms across runs.
 
-\textit{La localización no supervisada requiere otro diagnóstico.} El empeoramiento de PatchCore por ventanas indica que aumentar la resolución sin reconstruir el modelo de normalidad no corrige la brecha. Las causas pendientes de aislar incluyen la alineación de las máscaras, la respuesta en bordes y la variación normal de la superficie.
+\textit{Unsupervised localization requires a different diagnosis.} The degradation of PatchCore with tiles indicates that increasing resolution without rebuilding the model of normality does not close the gap. Causes still to be isolated include mask alignment, the response at edges, and the normal variation of the surface.
 
-\subsection{Amenazas a la validez}
+\subsection{Threats to Validity}
 \label{sec:threats}
 
-La partición conserva la división del proveedor por imagen de origen, pero las fechas de TEST también aparecen en TRAIN y la independencia por pieza no puede verificarse. Los resultados pueden ser optimistas frente a una sesión nueva. TEST contiene solo 12 normales, lo que limita la precisión de la especificidad y del I-AUROC. La etiqueta normal se derivó de la ausencia de anotación, sin una segunda revisión. Los análisis de solapamiento y de ventanas son posteriores a la observación de TEST y tienen carácter descriptivo. Las comparaciones entre familias cambian a la vez extractor, resolución y presupuesto, y describen configuraciones completas.
+The partition keeps the provider's split by source image, but the TEST dates also appear in TRAIN and independence by part cannot be verified. Results may be optimistic with respect to a new session. TEST contains only 12 normal images, which limits the precision of specificity and I-AUROC. The normal label was derived from the absence of annotation, without a second review. The overlap and tiling analyses were performed after TEST had been observed and are descriptive. Comparisons across families change extractor, resolution, and budget at the same time, and describe complete configurations.
 
-\section{Conclusiones}
+\section{Conclusions}
 
-En tapas de hojalata, los detectores de anomalías entrenados solo con normales separan las piezas defectuosas casi sin error, pero sus mapas coinciden poco con los defectos anotados: la mejor P-AP fue 0,113. Las máscaras de entrenamiento elevaron la P-AP hasta 0,511 y el AU-PRO hasta 0,821, con segmentadores ligeros que se ajustan en minutos. Aun así, el Dice con corte fijo no superó 0,50, y procesar PatchCore por ventanas sin reconstruir su banco empeoró la localización. Para una plataforma de inspección, la selección debe combinar una métrica por píxel con la especificidad en el umbral de operación. El siguiente paso es medir, con las mismas semillas y presupuestos, si los pares sintéticos externos mejoran estas referencias, y confirmar los resultados en una sesión de captura independiente.
+On tinplate lids, anomaly detectors trained on normal images only separate defective parts almost without error, but their maps match the annotated defects poorly: the best P-AP was 0.113. Training masks raised P-AP to 0.511 and AU-PRO to 0.821, with lightweight segmentation networks that train in minutes. Even so, Dice at a fixed cutoff did not exceed 0.50, and processing PatchCore with tiles without rebuilding its bank degraded localization. For an inspection platform, model selection should combine a pixel-level metric with specificity at the operating threshold. The next step is to measure, with the same seeds and budgets, whether external synthetic pairs improve these baselines, and to confirm the results on an independent capture session.
 
 \begin{thebibliography}{00}
 \bibitem{czimmermann2020} T. Czimmermann \textit{et al.}, ``Visual-based defect detection and classification approaches for industrial applications---A survey,'' \textit{Sensors}, vol. 20, no. 5, art. 1459, 2020, doi: 10.3390/s20051459.
 \bibitem{ruff2021} L. Ruff \textit{et al.}, ``A unifying review of deep and shallow anomaly detection,'' \textit{Proc. IEEE}, vol. 109, no. 5, pp. 756--795, 2021, doi: 10.1109/JPROC.2021.3052449.
 \bibitem{liu2024} J. Liu \textit{et al.}, ``Deep industrial image anomaly detection: A survey,'' \textit{Mach. Intell. Res.}, vol. 21, no. 1, pp. 104--135, 2024, doi: 10.1007/s11633-023-1459-z.
-\bibitem{bergmann2019} P. Bergmann, M. Fauser, D. Sattlegger y C. Steger, ``MVTec AD---A comprehensive real-world dataset for unsupervised anomaly detection,'' en \textit{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2019, pp. 9592--9600.
-\bibitem{bergmann2021} P. Bergmann, K. Batzner, M. Fauser, D. Sattlegger y C. Steger, ``The MVTec anomaly detection dataset: A comprehensive real-world dataset for unsupervised anomaly detection,'' \textit{Int. J. Comput. Vis.}, vol. 129, no. 4, pp. 1038--1059, 2021, doi: 10.1007/s11263-020-01400-4.
-\bibitem{roth2022} K. Roth, L. Pemula, J. Zepeda, B. Schölkopf, T. Brox y P. Gehler, ``Towards total recall in industrial anomaly detection,'' en \textit{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2022, pp. 14318--14328.
-\bibitem{batzner2024} K. Batzner, L. Heckler y R. König, ``EfficientAD: Accurate visual anomaly detection at millisecond-level latencies,'' en \textit{Proc. IEEE/CVF Winter Conf. Appl. Comput. Vis. (WACV)}, 2024, pp. 128--138.
-\bibitem{zavrtanik2021} V. Zavrtanik, M. Kristan y D. Skočaj, ``DRAEM---A discriminatively trained reconstruction embedding for surface anomaly detection,'' en \textit{Proc. IEEE/CVF Int. Conf. Comput. Vis. (ICCV)}, 2021, pp. 8330--8339.
-\bibitem{guo2025} J. Guo, S. Lu, W. Zhang, F. Chen, H. Li y H. Liao, ``Dinomaly: The less is more philosophy in multi-class unsupervised anomaly detection,'' en \textit{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2025, pp. 20405--20415.
-\bibitem{heckler2026} L. Heckler-Kram, J.-H. Neudeck, U. Scheler, R. König y C. Steger, ``The MVTec AD 2 dataset: Advanced scenarios for unsupervised anomaly detection,'' \textit{Int. J. Comput. Vis.}, vol. 134, no. 4, 2026, doi: 10.1007/s11263-026-02743-0.
-\bibitem{defard2021} T. Defard, A. Setkov, A. Loesch y R. Audigier, ``PaDiM: A patch distribution modeling framework for anomaly detection and localization,'' en \textit{Pattern Recognition. ICPR International Workshops and Challenges}, LNCS, vol. 12664. Cham, Suiza: Springer, 2021, pp. 475--489.
-\bibitem{li2021} C.-L. Li, K. Sohn, J. Yoon y T. Pfister, ``CutPaste: Self-supervised learning for anomaly detection and localization,'' en \textit{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2021, pp. 9664--9674.
+\bibitem{bergmann2019} P. Bergmann, M. Fauser, D. Sattlegger, and C. Steger, ``MVTec AD---A comprehensive real-world dataset for unsupervised anomaly detection,'' in \textit{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2019, pp. 9592--9600.
+\bibitem{bergmann2021} P. Bergmann, K. Batzner, M. Fauser, D. Sattlegger, and C. Steger, ``The MVTec anomaly detection dataset: A comprehensive real-world dataset for unsupervised anomaly detection,'' \textit{Int. J. Comput. Vis.}, vol. 129, no. 4, pp. 1038--1059, 2021, doi: 10.1007/s11263-020-01400-4.
+\bibitem{roth2022} K. Roth, L. Pemula, J. Zepeda, B. Schölkopf, T. Brox, and P. Gehler, ``Towards total recall in industrial anomaly detection,'' in \textit{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2022, pp. 14318--14328.
+\bibitem{batzner2024} K. Batzner, L. Heckler, and R. König, ``EfficientAD: Accurate visual anomaly detection at millisecond-level latencies,'' in \textit{Proc. IEEE/CVF Winter Conf. Appl. Comput. Vis. (WACV)}, 2024, pp. 128--138.
+\bibitem{zavrtanik2021} V. Zavrtanik, M. Kristan, and D. Skočaj, ``DRAEM---A discriminatively trained reconstruction embedding for surface anomaly detection,'' in \textit{Proc. IEEE/CVF Int. Conf. Comput. Vis. (ICCV)}, 2021, pp. 8330--8339.
+\bibitem{guo2025} J. Guo, S. Lu, W. Zhang, F. Chen, H. Li, and H. Liao, ``Dinomaly: The less is more philosophy in multi-class unsupervised anomaly detection,'' in \textit{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2025, pp. 20405--20415.
+\bibitem{heckler2026} L. Heckler-Kram, J.-H. Neudeck, U. Scheler, R. König, and C. Steger, ``The MVTec AD 2 dataset: Advanced scenarios for unsupervised anomaly detection,'' \textit{Int. J. Comput. Vis.}, vol. 134, no. 4, 2026, doi: 10.1007/s11263-026-02743-0.
+\bibitem{defard2021} T. Defard, A. Setkov, A. Loesch, and R. Audigier, ``PaDiM: A patch distribution modeling framework for anomaly detection and localization,'' in \textit{Pattern Recognition. ICPR International Workshops and Challenges}, LNCS, vol. 12664. Cham, Switzerland: Springer, 2021, pp. 475--489.
+\bibitem{li2021} C.-L. Li, K. Sohn, J. Yoon, and T. Pfister, ``CutPaste: Self-supervised learning for anomaly detection and localization,'' in \textit{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2021, pp. 9664--9674.
 \bibitem{oquab2024} M. Oquab \textit{et al.}, ``DINOv2: Learning robust visual features without supervision,'' \textit{Trans. Mach. Learn. Res.}, 2024.
-\bibitem{akcay2022} S. Akcay, D. Ameln, A. Vaidya, B. Lakshmanan, N. Ahuja y U. Genc, ``Anomalib: A deep learning library for anomaly detection,'' en \textit{Proc. IEEE Int. Conf. Image Process. (ICIP)}, 2022, pp. 1706--1710.
-\bibitem{ssn2024} B. Rolih, M. Fučka y D. Skočaj, ``SuperSimpleNet: Unifying unsupervised and supervised learning for fast and reliable surface defect detection,'' en \textit{Proc. Int. Conf. Pattern Recognit. (ICPR)}, 2024. arXiv:2408.03143.
-\bibitem{unet2015} O. Ronneberger, P. Fischer y T. Brox, ``U-Net: Convolutional networks for biomedical image segmentation,'' en \textit{Medical Image Computing and Computer-Assisted Intervention (MICCAI)}, LNCS, vol. 9351. Cham, Suiza: Springer, 2015, pp. 234--241.
-\bibitem{deeplab2018} L.-C. Chen, Y. Zhu, G. Papandreou, F. Schroff y H. Adam, ``Encoder-decoder with atrous separable convolution for semantic image segmentation,'' en \textit{Proc. Eur. Conf. Comput. Vis. (ECCV)}, 2018, pp. 801--818.
-\bibitem{upernet2018} T. Xiao, Y. Liu, B. Zhou, Y. Jiang y J. Sun, ``Unified perceptual parsing for scene understanding,'' en \textit{Proc. Eur. Conf. Comput. Vis. (ECCV)}, 2018, pp. 418--434.
-\bibitem{segformer2021} E. Xie, W. Wang, Z. Yu, A. Anandkumar, J. M. Alvarez y P. Luo, ``SegFormer: Simple and efficient design for semantic segmentation with transformers,'' en \textit{Advances in Neural Information Processing Systems}, vol. 34, 2021, pp. 12077--12090.
-\bibitem{saito2015} T. Saito y M. Rehmsmeier, ``The precision-recall plot is more informative than the ROC plot when evaluating binary classifiers on imbalanced datasets,'' \textit{PLoS ONE}, vol. 10, no. 3, art. e0118432, 2015, doi: 10.1371/journal.pone.0118432.
+\bibitem{akcay2022} S. Akcay, D. Ameln, A. Vaidya, B. Lakshmanan, N. Ahuja, and U. Genc, ``Anomalib: A deep learning library for anomaly detection,'' in \textit{Proc. IEEE Int. Conf. Image Process. (ICIP)}, 2022, pp. 1706--1710.
+\bibitem{ssn2024} B. Rolih, M. Fučka, and D. Skočaj, ``SuperSimpleNet: Unifying unsupervised and supervised learning for fast and reliable surface defect detection,'' in \textit{Proc. Int. Conf. Pattern Recognit. (ICPR)}, 2024. arXiv:2408.03143.
+\bibitem{unet2015} O. Ronneberger, P. Fischer, and T. Brox, ``U-Net: Convolutional networks for biomedical image segmentation,'' in \textit{Medical Image Computing and Computer-Assisted Intervention (MICCAI)}, LNCS, vol. 9351. Cham, Switzerland: Springer, 2015, pp. 234--241.
+\bibitem{deeplab2018} L.-C. Chen, Y. Zhu, G. Papandreou, F. Schroff, and H. Adam, ``Encoder-decoder with atrous separable convolution for semantic image segmentation,'' in \textit{Proc. Eur. Conf. Comput. Vis. (ECCV)}, 2018, pp. 801--818.
+\bibitem{upernet2018} T. Xiao, Y. Liu, B. Zhou, Y. Jiang, and J. Sun, ``Unified perceptual parsing for scene understanding,'' in \textit{Proc. Eur. Conf. Comput. Vis. (ECCV)}, 2018, pp. 418--434.
+\bibitem{segformer2021} E. Xie, W. Wang, Z. Yu, A. Anandkumar, J. M. Alvarez, and P. Luo, ``SegFormer: Simple and efficient design for semantic segmentation with transformers,'' in \textit{Advances in Neural Information Processing Systems}, vol. 34, 2021, pp. 12077--12090.
+\bibitem{saito2015} T. Saito and M. Rehmsmeier, ``The precision-recall plot is more informative than the ROC plot when evaluating binary classifiers on imbalanced datasets,'' \textit{PLoS ONE}, vol. 10, no. 3, art. e0118432, 2015, doi: 10.1371/journal.pone.0118432.
 \bibitem{maierhein2024} L. Maier-Hein \textit{et al.}, ``Metrics reloaded: Recommendations for image analysis validation,'' \textit{Nat. Methods}, vol. 21, no. 2, pp. 195--212, 2024, doi: 10.1038/s41592-023-02151-z.
-\bibitem{kapoor2023} S. Kapoor y A. Narayanan, ``Leakage and the reproducibility crisis in machine-learning-based science,'' \textit{Patterns}, vol. 4, no. 9, art. 100804, 2023, doi: 10.1016/j.patter.2023.100804.
-\bibitem{bouthillier2021} X. Bouthillier \textit{et al.}, ``Accounting for variance in machine learning benchmarks,'' en \textit{Proc. Mach. Learn. Syst. (MLSys)}, vol. 3, 2021, pp. 747--769.
-\bibitem{zagoruyko2016} S. Zagoruyko y N. Komodakis, ``Wide residual networks,'' en \textit{Proc. British Mach. Vis. Conf. (BMVC)}, 2016, pp. 87.1--87.12.
+\bibitem{kapoor2023} S. Kapoor and A. Narayanan, ``Leakage and the reproducibility crisis in machine-learning-based science,'' \textit{Patterns}, vol. 4, no. 9, art. 100804, 2023, doi: 10.1016/j.patter.2023.100804.
+\bibitem{bouthillier2021} X. Bouthillier \textit{et al.}, ``Accounting for variance in machine learning benchmarks,'' in \textit{Proc. Mach. Learn. Syst. (MLSys)}, vol. 3, 2021, pp. 747--769.
+\bibitem{zagoruyko2016} S. Zagoruyko and N. Komodakis, ``Wide residual networks,'' in \textit{Proc. British Mach. Vis. Conf. (BMVC)}, 2016, pp. 87.1--87.12.
 \bibitem{dice1945} L. R. Dice, ``Measures of the amount of ecologic association between species,'' \textit{Ecology}, vol. 26, no. 3, pp. 297--302, 1945, doi: 10.2307/1932409.
 \bibitem{jaccard1912} P. Jaccard, ``The distribution of the flora in the alpine zone,'' \textit{New Phytol.}, vol. 11, no. 2, pp. 37--50, 1912, doi: 10.1111/j.1469-8137.1912.tb05611.x.
-\bibitem{guo2025supp} J. Guo, S. Lu, W. Zhang, F. Chen, H. Li y H. Liao, ``Dinomaly: The less is more philosophy in multi-class unsupervised anomaly detection. Supplementary material,'' en \textit{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2025.
+\bibitem{guo2025supp} J. Guo, S. Lu, W. Zhang, F. Chen, H. Li, and H. Liao, ``Dinomaly: The less is more philosophy in multi-class unsupervised anomaly detection. Supplementary material,'' in \textit{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2025.
 \bibitem{kendall1938} M. G. Kendall, ``A new measure of rank correlation,'' \textit{Biometrika}, vol. 30, no. 1/2, pp. 81--93, 1938, doi: 10.1093/biomet/30.1-2.81.
-\bibitem{rolih2024} B. Rolih, D. Ameln, A. Vaidya y S. Akcay, ``Divide and conquer: High-resolution industrial anomaly detection via memory efficient tiled ensemble,'' en \textit{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. Workshops (CVPRW)}, 2024.
+\bibitem{rolih2024} B. Rolih, D. Ameln, A. Vaidya, and S. Akcay, ``Divide and conquer: High-resolution industrial anomaly detection via memory efficient tiled ensemble,'' in \textit{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. Workshops (CVPRW)}, 2024.
 \bibitem{efron1979} B. Efron, ``Bootstrap methods: Another look at the jackknife,'' \textit{Ann. Statist.}, vol. 7, no. 1, pp. 1--26, 1979.
 \end{thebibliography}
 
