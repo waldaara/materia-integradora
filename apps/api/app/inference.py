@@ -103,7 +103,10 @@ def sha256(path):
 def test_metrics(dataset_hash):
     """Media entre semillas en TEST de cada modelo, leída de los resúmenes de los estudios."""
     found = {}
-    for summary in sorted((RESULTS_DIR / "studies" / dataset_hash).glob("**/summary.csv")):
+    study = RESULTS_DIR / "studies" / dataset_hash
+    for summary in (study / "summary.csv", study / "supervision" / "summary.csv"):
+        if not summary.is_file():
+            continue
         with summary.open(encoding="utf-8") as stream:
             for row in csv.DictReader(stream):
                 found.setdefault(row["model"], {})[row["variable"]] = float(row["mean"])

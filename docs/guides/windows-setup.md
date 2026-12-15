@@ -63,4 +63,4 @@ Get-Content $log -Wait -Tail 20 -Encoding UTF8
 
 `Ctrl+C` solo deja de mostrar el log. `Get-Process python` indica si el proceso sigue vivo. Define `$repo` y `$uv` en cada consola nueva: si quedan vacíos, el proceso termina al instante sin crear el log.
 
-Para encadenar varias corridas sin editar los cuadernos del repositorio, copia cada `run.ipynb` a `artifacts\nb\` con la etapa y la semilla reemplazadas. Después une los comandos con `&` en un solo `cmd /c`, para que corran una detrás de otra. Desactiva la suspensión de la estación (`powercfg /change standby-timeout-ac 0`) antes de entrenamientos largos.
+Los cuadernos de modelos leen `RUN_STAGE` y `RUN_SEED`. Dentro de `$cmd`, antes de invocar uv, puedes insertar `set RUN_STAGE=baseline&& set RUN_SEED=17&&`. Define las variables dentro del proceso creado por WMI. Consulta los [comandos para la estación con E1 y E8 completos](experiments.md#continuar-en-la-estación-windows). Para encadenar corridas une los comandos con `&&` en un solo `cmd /c`, para que corran una detrás de otra. Desactiva la suspensión de la estación (`powercfg /change standby-timeout-ac 0`) antes de entrenamientos largos.

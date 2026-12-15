@@ -4,7 +4,7 @@ La autoridad metodológica es el [protocolo de selección y evaluación, versió
 
 ## Una corrida por vez
 
-Abre `notebooks/models/<model>/run.ipynb`, selecciona la etapa y la semilla, y ejecuta todas las celdas. El identificador impreso corresponde a un directorio nuevo en `artifacts/runs/`. Usa un kernel nuevo al cambiar de modelo. Una corrida fallida conserva `record.json` con la causa. Tras corregirla, el nuevo intento obtiene otro identificador.
+Abre `notebooks/models/<model>/run.ipynb`, selecciona `RUN_STAGE` (`preflight` por defecto) y `RUN_SEED` (primera semilla por defecto), y ejecuta todas las celdas. El identificador impreso corresponde a un directorio nuevo en `artifacts/runs/`. Usa un kernel nuevo al cambiar de modelo. Una corrida fallida conserva `record.json` con la causa. Tras corregirla, el nuevo intento obtiene otro identificador.
 
 | Carpeta | Ajuste nativo | Configuración inicial y evidencia |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ En el paquete de Anomalib 2.6.2, el constructor de Dinomaly convierte el modelo 
 2. Abre `notebooks/evaluation/01-final-test.ipynb`. Revisa la tabla y coloca en `selected_runs` los doce identificadores definitivos. El cuaderno congela la selección, los pesos, umbrales y metadatos antes de calcular métricas sobre el único TEST real. Un reinicio retoma la misma selección y omite las evaluaciones ya terminadas.
 3. Abre `02-report.ipynb`. Obtendrás métricas por corrida, media, desviación estándar muestral e intervalo t del 95 % por arquitectura sobre tres semillas. La galería muestra hasta cuatro errores por corrida. Interpreta el tamaño de muestra y examina los casos con falsos positivos y falsos negativos; una media por sí sola es insuficiente.
 
-Las puntuaciones por imagen producen I-AUROC, I-AP, F1, precisión y sensibilidad. Para las tapas, el evaluador mide la localización sobre el mismo rectángulo central que ve Dinomaly. Proyecta todas las máscaras originales en esa región con vecino más cercano, y los mapas con interpolación bilineal. Usa histogramas de 65 536 niveles para aproximar P-AUROC, P-AP y AU-PRO con límite de falsos positivos 0,30 y componentes de ocho vecinos. Procesa un mapa a la vez. Informa los defectos que desaparecen del campo común o al rasterizar. Una pérdida de defectos periféricos debe figurar en el informe junto a los resultados de localización.
+Las puntuaciones por imagen producen I-AUROC, I-AP, F1, precisión y sensibilidad. Para las tapas, el evaluador mide la localización sobre el mismo rectángulo central que ve Dinomaly. Proyecta todas las máscaras originales en esa región con vecino más cercano, y los mapas con interpolación bilineal. Usa histogramas de 65 536 niveles para aproximar P-AUROC, P-AP y AU-PRO con límite de falsos positivos 0,30 y componentes de ocho vecinos. Procesa un mapa a la vez. Cuenta cuántas imágenes positivas pierden todos sus píxeles de defecto. El conteo no mide pérdidas parciales. Una pérdida de defectos periféricos debe figurar en el informe junto a los resultados de localización.
 
 El evaluador cronometra el modelo PyTorch con lote 1, diez llamadas de calentamiento y sincronización CUDA. La ventana excluye lectura de disco, preprocesamiento en CPU y copia de la entrada. Informa p50, p95 y rendimiento en imágenes/s para ese mismo alcance. El registro de ajuste recoge los picos de memoria asignada y reservada; el TEST toma un nuevo pico de inferencia. Si se ensaya otro motor, registra su nombre y reporta sus medidas por separado.
 
@@ -41,13 +41,13 @@ El evaluador cronometra el modelo PyTorch con lote 1, diez llamadas de calentami
 
 Este bloque extiende el protocolo 1.1, que solo contempla aprendizaje con normales. Responde si las 563 tapas defectuosas de TRAIN, con sus máscaras, mejoran la detección y la localización frente a las cuatro arquitecturas no supervisadas. Declara la extensión en el informe como tal.
 
-- **SuperSimpleNet en dos modos.** Misma red, misma configuración y mismas semillas; solo cambia `params.supervised`. La diferencia entre ambos aísla el aporte de los defectos reales. La variante sin supervisión sigue el flujo completo: preflight, benchmark y baseline.
+- **SuperSimpleNet en dos modos.** Misma red, misma configuración y mismas semillas; solo cambia `params.supervised`. Con 300 épocas, el número de pasos cambia de 3 300 a 24 300. El contraste incluye una diferencia de presupuesto. La variante sin supervisión sigue el flujo completo: preflight, benchmark y baseline.
 - **Cuatro segmentadores supervisados.** U-Net, DeepLabV3+, SegFormer y UPerNet comparten el entrenamiento: pérdida BCE + Dice sobre la máscara binaria de defecto, AdamW con tasa 1e-4, sin aumento de datos y el estado de la última época. La puntuación de imagen es el máximo del mapa de probabilidad. Así el umbral, I-AUROC y las métricas por píxel se calculan igual que en los modelos de Anomalib.
 - **Resolución.** Todos usan 256 × 256, igual que PatchCore, EfficientAD-S y DRAEM, para que la comparación no mezcle supervisión y resolución. Si se estudia la resolución, cambia `resize` en el JSON y repite el preflight.
 - **Etapas.** Los modelos supervisados pasan de preflight a baseline. El benchmark de MVTec AD no aplica porque su TRAIN no tiene defectos. El preflight usa la misma muestra pública y solo comprueba memoria, ajuste e inferencia.
-- **Evaluación final.** En `01-final-test.ipynb`, `02-report.ipynb` y `04-robustness.ipynb`, cambia `study = "supervision"`. Este estudio congela su propia selección de 18 corridas en `artifacts/final/<hash>/supervision/` y exporta a `results/studies/<hash>/supervision/`. El estudio original de las cuatro arquitecturas queda intacto.
+- **Evaluación final.** En `01-final-test.ipynb`, `02-report.ipynb` y `04-robustness.ipynb`, usa `STUDY=supervision`. Este estudio congela su propia selección de 18 corridas en `artifacts/final/<hash>/supervision/` y exporta a `results/studies/<hash>/supervision/`. El estudio original de las cuatro arquitecturas queda intacto.
 
-Al añadir E8 cambiaron el código compartido y `uv.lock`. Las evidencias de preflight y benchmark anteriores ya no valen para corridas nuevas de las cuatro arquitecturas originales, pero sus resultados congelados siguen siendo válidos. La evaluación final no vuelve a comprobar las corridas que ya tienen métricas.
+Al añadir E8 cambiaron el código compartido y `uv.lock`. Las evidencias de preflight y benchmark anteriores ya no valen para corridas nuevas de las cuatro arquitecturas originales, pero sus resultados congelados siguen siendo válidos. La evaluación final conserva las corridas que ya tienen métricas. Las ablaciones y la síntesis se anclan a la referencia histórica por configuración, semilla, GPU, huella del conjunto y huellas de los archivos del plan publicado. Un cambio de código compartido afecta a las evidencias para entrenamientos nuevos. Conserva la revisión de Git de cada bloque al comparar.
 
 ### E2–E5 y E7. Preguntas adicionales
 
@@ -57,22 +57,85 @@ Al añadir E8 cambiaron el código compartido y `uv.lock`. Las evidencias de pre
 | E3 | `models/draem-ref/synthetic-study.ipynb`. Audita procedencia, máscaras y cobertura de defectos de los pares sintéticos. Adjunta la revisión visual de realismo y diversidad. |
 | E4 | El mismo cuaderno entrena `draem-project` y opcionalmente `draem-mixed`. Todas las variantes ven una anomalía en el 50 % de los pasos, igual que DRAEM-Ref, para que el delta mida el tipo de anomalía y no su cantidad. En la rama del proyecto, la anomalía es un par generado elegido al azar y el objetivo de reconstrucción es su tapa original. En la mixta, la mitad de esas anomalías es procedural y la otra mitad son pares. Congela las corridas y calcula deltas por semilla frente a DRAEM-Ref con el mismo TEST. |
 | E5 | `evaluation/03-ablations.ipynb`. Compara aumento horizontal activado/desactivado usando todas las normales. Documenta por qué la simetría es válida para la cámara. |
-| E7 | `evaluation/04-robustness.ipynb`. Desglosa el TEST ya evaluado por grupo de adquisición, con conteos y errores. Los grupos con ambas clases admiten AUROC. |
+| E7 | `evaluation/04-robustness.ipynb`. Conserva los errores por captura. `evaluation/05-capture-dates.ipynb` agrupa ambas tablas de v4 por fecha y calcula intervalos pareados de sensibilidad y especificidad. Las celdas sin denominador quedan vacías. |
 | E8 | `models/supersimplenet*/` y los cuatro segmentadores. Ver la sección anterior. |
 
 Los experimentos de escasez y aumento generan resultados de exploración en VAL. Antes de elevar una variante al análisis final de tesis, registra la hipótesis y congela su propia selección y condiciones de comparación. La generación de imágenes sintéticas se incorpora cuando el equipo entregue los pares revisados.
 
+## Continuar en la estación Windows
+
+Desde la raíz del repositorio, con el usuario `Materia Integradora`, ejecuta `git status --short` y `git pull --ff-only`. Si hay cuadernos editados localmente, conserva esos cambios antes de integrar. Mantén `data/`, `artifacts/runs/`, `artifacts/final/` y `artifacts/logs/` en su sitio. Con E1 y E8 completos no hay que regenerar planes, descargar datos ni repetir los entrenamientos.
+
+Para obtener Dice e IoU usa este bloque de PowerShell. En una segunda ejecución cambia solo `$nb` a `notebooks\evaluation\07-patchcore-windows.ipynb` para comparar ventanas en VAL. Espera a que termine cada proceso antes de iniciar el siguiente. El registro tiene un nombre nuevo por ejecución.
+
+```powershell
+$repo = (Get-Location).Path
+$uv = (Get-Command uv).Source
+$nb = 'notebooks\evaluation\06-overlap.ipynb'
+$options = ''
+$tag = [IO.Path]::GetFileNameWithoutExtension($nb)
+New-Item -ItemType Directory -Force "$repo\artifacts\logs" | Out-Null
+$log = "$repo\artifacts\logs\$tag-$(Get-Date -Format yyyyMMdd-HHmmss).log"
+$cmd = "cmd /d /c set PYTHONUNBUFFERED=1&& set PYTHONUTF8=1&& set MPLBACKEND=Agg&& $options`"$uv`" run --locked ipython `"$nb`" > `"$log`" 2>&1"
+$job = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine=$cmd; CurrentDirectory=$repo}
+if ($job.ReturnValue -ne 0) { throw "No se pudo iniciar el proceso. Código $($job.ReturnValue)" }
+$job.ProcessId
+Get-Content -LiteralPath $log -Wait -Tail 20 -Encoding UTF8
+```
+
+`Ctrl+C` deja de seguir el log. El código de WMI confirma el arranque. Revisa el final del log para comprobar el resultado.
+
+- `06-overlap` lee los 87 mapas `.npz` de cada corrida de los cuatro segmentadores. Suma TP, FP y FN de píxeles con corte fijo 0,5, sin filtrar por decisión de imagen. Exporta `results/studies/<hash>/supervision/overlap.csv`. Requiere los mapas locales. Los promedios de GitHub no los sustituyen.
+- `07-patchcore-windows` carga los tres pesos originales y compara en VAL la vista completa con cuatro ventanas solapadas. La escala de las ventanas puede diferir del banco de normales. Exporta `results/studies/<hash>/validation/patchcore-windows.csv`. Los mapas temporales se eliminan al terminar.
+- `05-capture-dates` ya se ejecutó sobre las tablas publicadas. No requiere GPU.
+
+### E3 y E4 con pares externos
+
+Prepara [los pares aceptados](dataset.md#pares-sintéticos-para-e3-y-e4). Usa el bloque anterior con estas dos líneas en lugar de las asignaciones de `$nb` y `$options`. Los valores se pasan dentro de `cmd` porque el proceso de WMI puede tener otro entorno.
+
+```powershell
+$nb = 'notebooks\models\draem-ref\synthetic-study.ipynb'
+$options = 'set SYNTHETIC_ACTION=audit&& '
+```
+
+La auditoría devuelve la cobertura y la huella de los pares. Revisa el realismo y la correspondencia de las máscaras antes de entrenar. Conserva idéntico `pairs.csv` para todas las semillas. Después sustituye `$options` para cada corrida.
+
+```powershell
+$options = 'set SYNTHETIC_ACTION=train&& set SYNTHETIC_VARIANT=unet-project&& set RUN_SEED=17&& '
+```
+
+| Variante | Semillas | Referencia y presupuesto |
+| --- | --- | --- |
+| `draem-project` | 17, 43, 61 | DRAEM-Ref con pares externos en la rama anómala, 59 500 pasos |
+| `draem-mixed` | 17, 43, 61 | Contraste adicional que mezcla ambas fuentes, 59 500 pasos |
+| `unet-project` | 17, 29, 43 | U-Net con las 648 reales más los pares, 4 050 pasos |
+| `segformer-project` | 17, 29, 43 | SegFormer con las 648 reales más los pares, 4 050 pasos |
+
+Los segmentadores mezclan las imágenes al azar y descartan el lote incompleto. Mantener los pasos reduce la exposición relativa a imágenes reales. El registro conserva el número de pares, su fracción en el conjunto y la corrida de referencia. Los tiempos reales de E1 y E8 orientan el presupuesto, aunque la carga de imágenes sintéticas puede cambiarlo.
+
+Al cerrar una variante, sustituye los tres identificadores por sus corridas aprobadas antes de la evaluación. No combines variantes en una selección.
+
+```powershell
+$options = 'set SYNTHETIC_ACTION=evaluate&& set SYNTHETIC_VARIANT=unet-project&& set SELECTED_RUNS=RUN17,RUN29,RUN43&& '
+```
+
+Se congela un plan nuevo en `synthetic/<pair_hash>/<variant>/` bajo la carpeta del estudio correspondiente. Se exportan el plan, las métricas y `paired-deltas.csv` con el valor de cada variante menos su control por semilla. No se sobrescriben E1 ni E8. Publica solo los registros y las tablas de `results/`. Los tres deltas por semilla no son un intervalo de confianza por pieza.
+
 ## Cuánto tiempo reservar
 
-Son **ejemplos de planificación**, pendientes de medición en la estación. La conexión, el volumen de datos, el controlador y las cachés pueden cambiar los tiempos. Presupuesta inicialmente 0,5–2 horas para entorno y descargas con una conexión rápida, además de la revisión humana. Ejecuta primero E0 de las cuatro arquitecturas y usa una corrida exploratoria suficientemente larga para medir el tiempo estable por paso. El tiempo de E0 incluye arranque y posibles descargas.
+Medias del tiempo de ajuste de las tres semillas en la RTX 2080 Ti, según las tablas de [E1 y E8](../reports/2026-12-baseline-results.md). Se excluyen los preparativos, la calibración posterior y la evaluación final.
 
-| Supuesto medido en Windows | Proyección para una semilla |
-| --- | --- |
-| EfficientAD-S tarda 0,10–0,40 s por paso | 70 000 pasos requieren 1,9–7,8 h de optimización. |
-| Dinomaly tarda 0,5–2 s por paso | 5 000 pasos requieren 0,7–2,8 h de optimización. |
-| DRAEM tarda 0,2–0,8 s por paso y hay 500 normales | 700 épocas con lote 1 requieren 19–78 h de optimización. |
-| PatchCore | Mide extracción y construcción del coreset con conteos crecientes. La selección del banco puede crecer de forma no lineal. |
-| SuperSimpleNet supervisado: 82 pasos por época con lote 8 | 300 épocas son unos 24 600 pasos. Pendiente de medir; con lotes de 32 y 16 la memoria desbordaba a RAM. Sin supervisión son 11 pasos por época. |
-| Segmentadores: 81 pasos por época con lote 8 | 50 épocas son unos 4 000 pasos. Con 0,05–0,2 s por paso, 0,1–0,25 h por semilla. |
+| Configuración | Ajuste por semilla |
+| --- | ---: |
+| PatchCore | 17 s |
+| EfficientAD-S | 5 h 02 min |
+| Dinomaly | 22 min 42 s |
+| DRAEM-Ref | 3 h 58 min |
+| SuperSimpleNet normal | 28 min 54 s |
+| SuperSimpleNet supervisado | 2 h 03 min |
+| U-Net | 4 min 58 s |
+| SegFormer | 9 min 42 s |
+| DeepLabV3+ | 6 min 11 s |
+| UPerNet | 13 min 52 s |
 
-Multiplica el tiempo por semilla por tres para la tabla final. Añade validación, evaluación por píxel y escritura de mapas. Recalcula antes de lanzar DRAEM completo. Si el presupuesto exige cambiar pasos o épocas, documenta el cambio en el JSON antes de congelar, repite el preflight y usa el mismo presupuesto para la referencia y sus variantes.
+A los tiempos de los controles, tres semillas de U-Net y tres de SegFormer suman unos 44 minutos. Tres semillas de DRAEM suman unas 11 h 55 min por variante. Reserva tiempo adicional para leer los pares sin caché y calcular métricas. El costo de la síntesis externa todavía no está medido.
