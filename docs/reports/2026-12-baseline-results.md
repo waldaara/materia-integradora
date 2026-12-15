@@ -1,6 +1,8 @@
-# Resultados de E0, E1 y E6: factibilidad, líneas base y eficiencia
+# Detección y localización de defectos en tapas de hojalata
 
-Informe de avance del 3 de diciembre de 2026. Resume las corridas ejecutadas entre el 1 y el 3 de diciembre en la estación Windows (RTX 2080 Ti de 11 GB, controlador 610.88, Python 3.11.18, PyTorch 2.6.0+cu124, Anomalib 2.6.2, Lightning 2.6.6). Los registros completos están en [`results/runs/`](../../results/runs/) y las tablas del estudio en [`results/studies/b69ff276…/`](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/).
+Informe de avance del 14 de diciembre de 2026. Resume las corridas ejecutadas entre el 1 y el 9 de diciembre en la estación Windows (RTX 2080 Ti de 11 GB, controlador 610.88, Python 3.11.18, PyTorch 2.6.0+cu124, Anomalib 2.6.2, Lightning 2.6.6). Los registros completos están en [`results/runs/`](../../results/runs/) y las tablas del estudio en [`results/studies/b69ff276…/`](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/).
+
+**Resultado principal.** Las cuatro arquitecturas originales separan bien las imágenes por riesgo, pero la mejor P-AP entre ellas es 0,113. Con máscaras de entrenamiento, SegFormer llegó a 0,511 y U-Net obtuvo el mayor AU-PRO (0,821). La extensión E8 ya tiene las 18 evaluaciones finales, además de las 12 de E1. Ninguna contiene pares sintéticos externos.
 
 ## 1. Datos
 
@@ -17,7 +19,7 @@ Informe de avance del 3 de diciembre de 2026. Resume las corridas ejecutadas ent
 | VAL | 15 | 98 | 113 |
 | TEST | 12 | 75 | 87 |
 
-Las tapas defectuosas de TRAIN no intervienen en ningún ajuste: los cuatro modelos aprenden solo de las 85 normales, como fija el protocolo. VAL fija el umbral de imagen y TEST se usó una sola vez para la evaluación final.
+E1 usa las 85 normales de TRAIN. En E8, cinco configuraciones usan las 648 imágenes y sus máscaras, y SuperSimpleNet sin supervisión usa las mismas 85 normales. VAL fija cada umbral de imagen. Ambos planes se evaluaron en el mismo TEST.
 
 ### Decisiones y limitaciones de la partición
 
@@ -36,7 +38,7 @@ Las tapas defectuosas de TRAIN no intervienen en ningún ajuste: los cuatro mode
 
 ## 2. E0: factibilidad y referencia pública
 
-Los cuatro modelos aprobaron el preflight con un pico de memoria reservada muy por debajo del techo de 9,5 GiB.
+Los cuatro modelos aprobaron el preflight. Los picos medidos durante los ajustes finales se detallan en la sección 4.
 
 | Modelo | Preflight | Benchmark MVTec AD *bottle* | I-AUROC | P-AUROC | AU-PRO | P-AP | Ajuste |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -66,8 +68,8 @@ Media ± desviación estándar muestral de tres semillas. Umbral fijado en VAL m
 ### Lectura
 
 - **Detección por imagen.** Las cuatro arquitecturas separan bien las tapas defectuosas. Dinomaly y EfficientAD-S quedan prácticamente empatados. Con 12 normales en TEST, sus intervalos se solapan y no hay un ganador claro. PatchCore queda algo por debajo. DRAEM-Ref es el más bajo y el más variable entre semillas (0,940 a 0,990).
-- **Localización por píxel.** Es débil en todas las arquitecturas: P-AP de 0,03 a 0,11 y AU-PRO de 0,19 a 0,36. Los modelos detectan la tapa defectuosa, pero sus mapas coinciden poco con las máscaras anotadas. En el benchmark público los mismos modelos alcanzan AU-PRO de 0,82 a 0,97, lo que apunta al dominio de tapas más que a la implementación. Hipótesis pendientes de revisar con la galería de errores: defectos pequeños frente a la resolución de entrada (256 o 392 px), máscaras con más detalle del que el modelo resuelve, o normales con variación propia que los mapas marcan como anómala.
-- **Ningún defecto quedó fuera del campo común de evaluación** (`outside_roi = 0` en todas las corridas).
+- **Localización por píxel.** Es débil en todas las arquitecturas: P-AP de 0,03 a 0,11 y AU-PRO de 0,19 a 0,36. Los modelos detectan la tapa defectuosa, pero sus mapas coinciden poco con las máscaras anotadas. En el benchmark público los mismos modelos alcanzan AU-PRO de 0,82 a 0,97, pero el cambio de dominio y las diferencias de implementación aún no se pueden separar. Hipótesis pendientes de revisar con la galería de errores: defectos pequeños frente a la resolución de entrada (256 o 392 px), máscaras con más detalle del que el modelo resuelve, o normales con variación propia que los mapas marcan como anómala.
+- **Las 75 imágenes defectuosas conservaron al menos un píxel de defecto** (`outside_roi = 0` en todas las corridas). Esto no descarta recortes parciales. Las 1 496 regiones conexas pueden incluir fragmentos de una misma falla.
 - **DRAEM-Ref obtiene el mejor AU-PRO medio, pero con una desviación de 0,137.** Va de 0,249 a 0,510 según la semilla, así que su localización no es reproducible con este presupuesto.
 
 | Modelo | Semilla | I-AUROC | F1 | P-AUROC | AU-PRO |
@@ -95,23 +97,64 @@ Latencia del modelo PyTorch con lote 1, tras diez llamadas de calentamiento, sin
 3. **Partición por imagen de origen y no por sesión.** Ver la sección 1.
 4. **Entorno congelado con `uv.lock`** en lugar de una imagen Docker. Cada registro guarda las versiones, la revisión de Git y la huella del lockfile.
 
-## 6. Comparación con las referencias publicadas
+## 6. Alcance de la comparación con los artículos
 
-Solo PatchCore tiene, por ahora, valores por categoría verificados en el artículo original: tablas suplementarias S1–S3 de [arXiv 2106.08265](https://arxiv.org/abs/2106.08265), WideResNet-50, *coreset* del 10 %.
+Valores en porcentaje. Cada celda indica **publicado → local**. Se usan las corridas de la sección 2, incluida la segunda de DRAEM. El criterio de concordancia es una distancia de hasta dos puntos porcentuales en condiciones equivalentes.
 
-| Métrica (*bottle*) | Publicado (PatchCore-10) | Medido (`f226cc71`) | Diferencia |
+| Referencia | I-AUROC | P-AUROC | P-AP | AU-PRO | Lectura |
+| --- | ---: | ---: | ---: | ---: | --- |
+| [PatchCore-10, tablas S1–S3](https://arxiv.org/pdf/2106.08265) | 100 → 100 | 98,6 → 98,55 | — → 77,0 | 96,1 → 94,44 | Dentro del margen en las tres métricas contrastadas. |
+| [DRAEM, tablas 1 y 2](https://arxiv.org/pdf/2108.07610) | 99,2 → 94,44 | 99,1 → 92,77 | 86,5 → 49,46 | — → 81,8 | Fuera del margen. La diferencia en P-AP es de −37,04 puntos. |
+| [Dinomaly, suplemento A14 y A15](https://openaccess.thecvf.com/content/CVPR2025/supplemental/Guo_Dinomaly_The_Less_CVPR_2025_supplemental.pdf) | 100 → 100 | 99,2 → 99,08 | 88,6 → 86,59 | 96,6 → 96,82 | El artículo entrena con varias categorías y aquí solo se usó una. |
+| [EfficientAD-S, tablas 10 y 12](https://arxiv.org/pdf/2303.14535) | — → 100 | — → 98,49 | — → 82,77 | — → 94,96 | Las tablas reportan 98,8 de I-AUROC y 93,1 de AU-PRO en MVTec AD agregado. |
+
+El guion indica que no se cotejó un valor por categoría para esa métrica. No se usó el promedio de MVTec AD como si fuera *bottle*. E0 acredita que los métodos se ejecutaron. Antes de repetir DRAEM conviene revisar las texturas, la síntesis interna, las transformaciones de máscaras, el cálculo de la puntuación y la proporción de normales reservada. Una nueva corrida de referencia se registra por separado.
+
+## 7. E8 ya evaluado en TEST
+
+Las [18 corridas](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/supervision/runs.csv) y su [resumen](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/supervision/summary.csv) usan semillas 17, 29 y 43. La tabla muestra media ± desviación estándar, medias de las latencias por corrida en milisegundos, memoria máxima reservada media y tiempo de ajuste medio por semilla.
+
+| Configuración | I-AUROC | F1 | P-AUROC | P-AP | AU-PRO | p50 / p95 | GiB | s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| U-Net | 0,994 ± 0,003 | 0,972 ± 0,020 | 0,933 ± 0,005 | 0,482 ± 0,027 | 0,821 ± 0,019 | 26,8 / 35,8 | 1,40 | 298 |
+| SegFormer | 0,983 ± 0,028 | 0,989 ± 0,010 | 0,940 ± 0,004 | 0,511 ± 0,006 | 0,798 ± 0,016 | 41,3 / 43,5 | 2,10 | 582 |
+| DeepLabV3+ | 0,992 ± 0,002 | 0,963 ± 0,004 | 0,939 ± 0,004 | 0,508 ± 0,002 | 0,810 ± 0,004 | 34,9 / 35,4 | 1,73 | 371 |
+| UPerNet | 0,983 ± 0,015 | 0,974 ± 0,013 | 0,907 ± 0,005 | 0,493 ± 0,013 | 0,760 ± 0,056 | 26,8 / 54,9 | 3,30 | 832 |
+| SuperSimpleNet normal | 0,998 ± 0,001 | 0,985 ± 0,004 | 0,755 ± 0,003 | 0,065 ± 0,003 | 0,299 ± 0,012 | 44,9 / 48,0 | 5,65 | 1734 |
+| SuperSimpleNet supervisado | 1,000 ± 0,000 | 0,998 ± 0,004 | 0,941 ± 0,002 | 0,316 ± 0,003 | 0,643 ± 0,008 | 44,6 / 47,1 | 5,65 | 7378 |
+
+**Comparación principal.** U-Net con ResNet-34 alcanza el mayor AU-PRO. SegFormer con MiT-B2 alcanza la mayor P-AP. Frente a los mejores promedios respectivos de E1, las diferencias son +0,465 y +0,398. Son comparaciones entre configuraciones que acceden a distinta información. DeepLabV3+ y UPerNet son referencias adicionales. Los cuatro segmentadores usaron ImageNet, 256 × 256, FP32, lote 8, 50 épocas, 4 050 pasos, AdamW, tasa y decaimiento de 0,0001, BCE + Dice y el estado final sin aumento. Se tomó el máximo del mapa para la decisión de imagen. U-Net varió entre 7,11 y 40,95 ms de p50, por lo que conviene repetir el cronometraje antes de elegir por velocidad.
+
+**Comparación dentro de SuperSimpleNet.** La P-AP subió de 0,065 a 0,316 y el AU-PRO de 0,299 a 0,643. Las dos variantes usaron Wide ResNet-50-2, capas 2 y 3, 256 × 256, lote 8 y 300 épocas. Al usar las defectuosas, el ajuste pasó de 3 300 a 24 300 pasos. Cambiaron la información y el presupuesto efectivo. Para aislar la supervisión se necesitaría igualar también los pasos.
+
+**Evaluación común.** Los mapas se proyectaron con interpolación bilineal y las máscaras originales con vecino más cercano al centro de 392 × 392 sobre 448 × 448. Se usaron 65 536 niveles, ocho vecinos y FPR máxima de 0,30 para AU-PRO. Dice e IoU de las predicciones binarias no se pueden reconstruir a partir de estos promedios. El [cuaderno de solapamiento](../../notebooks/evaluation/06-overlap.ipynb) los calcula sobre los mapas de la estación a 0,5 fijo. Es un análisis posterior y no optimiza umbrales con TEST.
+
+## 8. E7 por fecha y errores de decisión
+
+El [cuaderno por fecha](../../notebooks/evaluation/05-capture-dates.ipynb) usa las decisiones de los planes ya publicados. Los desgloses de [E1](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/by-date.csv) y [E8](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/supervision/by-date.csv) conservan modelo, semilla y corrida. El 21 de mayo se detectaron las 36 defectuosas y el 17 de junio las nueve en cada corrida. La especificidad y el I-AUROC son indefinidos en ambas fechas. El 12 de julio concentra las 12 normales, 30 defectuosas y todos los errores. No se puede aislar el efecto de la fecha ni medir generalización a una sesión nueva.
+
+| Modelo | Falsos positivos / 36 | Falsos negativos / 225 | Especificidad |
 | --- | ---: | ---: | ---: |
-| I-AUROC | 100 | 100,0 | 0,0 pp |
-| P-AUROC | 98,6 | 98,5 | −0,1 pp |
-| PRO | 96,1 | 94,4 | −1,7 pp |
+| Dinomaly | 6 | 1 | 83,3 % |
+| EfficientAD-S | 8 | 1 | 77,8 % |
+| PatchCore | 12 | 2 | 66,7 % |
+| DRAEM-Ref | 30 | 0 | 16,7 % |
+| U-Net | 13 | 0 | 63,9 % |
+| SegFormer | 4 | 1 | 88,9 % |
+| DeepLabV3+ | 16 | 1 | 55,6 % |
+| UPerNet | 9 | 3 | 75,0 % |
+| SuperSimpleNet normal | 7 | 0 | 80,6 % |
+| SuperSimpleNet supervisado | 0 | 1 | 100,0 % |
 
-La reproducción de PatchCore cumple el criterio de dos puntos porcentuales. El PRO medido usa el límite de FPR 0,30 y un 10 % menos de normales, así que una diferencia de 1,7 puntos es compatible con ese cambio.
+Se suman tres decisiones por foto. Siguen siendo 87 fotos. **DRAEM sí tiene F1 y AU-PRO** en [las tres filas de E1](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/runs.csv). Rechazó 7, 11 y 12 normales con las semillas 17, 43 y 61. La última declaró defectuosas las 87 tapas. Con esta prevalencia, rechazar todo da F1 = 150/162 = 0,926. Un I-AUROC alto describe el orden de las puntuaciones, sin garantizar que el umbral sea útil.
 
-Para EfficientAD-S, DRAEM y Dinomaly no se pudieron leer las tablas por categoría. Los anexos de EfficientAD y Dinomaly no aparecen en las versiones de arXiv consultadas, y la página de DRAEM no respondió. Deben completarse desde los PDF o los materiales suplementarios antes de cerrar E0. Como referencia agregada, Dinomaly ViT-Base reporta en MVTec AD completo un I-AUROC de 99,6 y un AU-PRO de 94,8 (Tabla 1 de [arXiv 2405.14325](https://arxiv.org/abs/2405.14325)). Ese promedio de todas las categorías no sirve para aceptar la reproducción de *bottle*.
+En el [análisis pareado](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/paired-rates.csv) se promedió el acierto por foto entre semillas y se remuestrearon las mismas imágenes para ambos modelos dentro de cada clase, con 10 000 réplicas y semilla 20261214. La diferencia de especificidad Dinomaly menos EfficientAD-S fue +5,6 puntos (intervalo percentil del 95 % de −22,3 a +36,1). Frente a DRAEM fue +66,7 puntos (+44,4 a +86,1). Estos intervalos exploratorios dependen de 12 normales y no cuantifican variación entre sesiones.
 
-## 7. Pendientes
+Para H1, el orden de E0 frente a E1 produjo τ-b de Kendall de 0,707 en I-AUROC y −0,333 en AU-PRO. Faltan intervalos pareados en las métricas primarias para aplicar el criterio original. H2 y H3 todavía no tienen el contraste de síntesis o escasez requerido.
 
-- **E7, robustez.** El cuaderno agrupa por `group_id`, que aquí es una imagen, así que `robustness.csv` no aporta un desglose útil. Hay que rehacerlo agrupando por fecha de captura.
-- **Revisar la galería de errores.** Está en `artifacts/final/<hash>/<run>/error-*.png`, en la estación. Hay que revisarla para explicar la baja localización.
-- **Analizar las diferencias pareadas entre modelos.** El protocolo pide un *bootstrap* pareado por pieza para comparar modelos. El repositorio todavía no lo implementa.
-- **E2–E5.** Escasez de normales, calidad y aporte de sintéticos, y aumento de datos.
+## 9. Qué ejecutar a continuación
+
+1. Conservar los dos planes originales. Los 30 registros finales tienen estado PASS y las huellas declaradas de registro y pesos coinciden con los planes. Los binarios completos y los logs de consola se verifican en la estación. No hace falta reentrenar para el desglose por fecha ni para calcular el solapamiento con los mapas guardados.
+2. Revisar en VAL la alineación de los polígonos y la pérdida de defectos pequeños al redimensionar. El [diagnóstico de PatchCore](../../notebooks/evaluation/07-patchcore-windows.ipynb) compara la imagen completa con cuatro ventanas solapadas usando los mismos pesos. Revisar P-AP y AU-PRO por semilla. Si mejoran de forma consistente, evaluar una variante con banco de normales construido a la misma escala. No elegir la escala mirando TEST.
+3. Auditar los pares externos derivados de normales de TRAIN. Comparar DRAEM-Proyecto con DRAEM-Ref y, por separado, U-Net y SegFormer con reales frente a reales más sintéticas. Mantener pasos, semillas y particiones. Registrar la fracción de pares y los deltas por semilla. Ver la [guía de ejecución](../guides/experiments.md).
+4. En una captura futura, reservar una sesión completa con ambas clases e identificadores de pieza. La v4 permanece intacta. Como TEST ya se observó, las mejoras diseñadas después de este corte necesitan confirmación independiente.
