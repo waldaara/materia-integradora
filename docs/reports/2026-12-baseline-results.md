@@ -28,7 +28,7 @@ E1 usa las 85 normales de TRAIN. En E8, cinco configuraciones usan las 648 imág
 - **Las sesiones de captura se reparten entre particiones.** El nombre de cada archivo trae la fecha de captura. La sesión del 12/07/2024 aparece en TRAIN, VAL y TEST con fotos tomadas a minutos de distancia. Esto no cumple la regla del protocolo de agrupar por sesión y debe declararse como amenaza a la validez interna: los resultados pueden ser optimistas frente a una sesión nueva.
 - **Las normales de VAL y TEST vienen todas de la sesión del 12/07/2024.** TRAIN tiene 73 normales de esa fecha y 12 del 17/06/2024.
 - **TEST tiene solo 12 normales.** Una diferencia de pocas milésimas en I-AUROC equivale a reordenar una o dos imágenes y no debe interpretarse como ventaja.
-- **La etiqueta normal es "sin anotación de defecto".** Se derivó de las anotaciones de Roboflow y no tuvo una segunda revisión independiente.
+- **La etiqueta normal es "sin anotación de defecto".** Se derivó de las anotaciones de Roboflow. Hubo una revisión cruzada entre compañeros de aproximadamente 400 imágenes defectuosas y 100 normales, pero no una doble anotación independiente, así que no hay un índice de acuerdo entre anotadores.
 
 | Fecha de captura | TRAIN normal | TRAIN defecto | VAL normal | VAL defecto | TEST normal | TEST defecto |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
