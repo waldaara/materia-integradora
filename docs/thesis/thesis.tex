@@ -852,9 +852,13 @@ SuperSimpleNet empleó las capas 2 y 3 de Wide ResNet-50-2, resolución de $256\
 \section{Generación y validación de imágenes sintéticas}
 \label{sec:sintesis}
 
-El diseño separa la síntesis interna de DRAEM de la incorporación de pares externos. En E3 cada imagen generada debe vincularse con una normal de TRAIN, su máscara binaria no vacía, el generador y la clase de defecto. Se verifican procedencia, dimensiones, duplicados y cobertura. La revisión visual debe confirmar que el defecto coincide con la máscara y que el fondo no introduce marcas espurias. Se congelará la lista aceptada antes del ajuste.
+El diseño separa la síntesis interna de DRAEM de la incorporación de pares externos. El conjunto externo contiene 360 pares de imagen y máscara. Cada par parte de una tapa base sin defecto, sobre la que se trasplantan entre uno y cuatro defectos extraídos de tapas defectuosas de la misma sesión de captura. Son 828 defectos en total, de cuatro clases: abolladura y roce en el borde, y rayón y mancha o abolladura en el interior.
 
-En E4 se comparará DRAEM-Proyecto con DRAEM-Ref. La variante empleará un par externo en la mitad de los pasos en esperanza y usará la tapa original como objetivo de reconstrucción. Una variante mixta repartirá los pasos anómalos entre síntesis interna y externa. Para cada semilla $s$ se define
+El plan inicial preveía usar como base las normales reales de TRAIN. Se usaron en su lugar 360 tapas de un conjunto de 535 normales sintéticas, porque TRAIN solo contiene 85 normales reales. Esas normales se construyeron mediante reparación y recombinación de capturas de TRAIN, y los defectos provienen de la misma partición. Por tanto, VAL y TEST no intervienen en la síntesis. Esta decisión implica que una variante entrenada con los pares también recibe el efecto de las bases sintéticas, que no puede separarse del efecto de los defectos.
+
+En E3 se comprobó que los 360 pares tienen dimensiones iguales y máscara binaria no vacía, que no hay imágenes alteradas repetidas ni idénticas a una captura real, y que cada imagen coincide con su base fuera de la máscara. El equipo revisó manualmente todas las imágenes, con revisión cruzada, y aprobó el conjunto completo antes del ajuste. No se calculó un índice de acuerdo entre revisores.
+
+En E4 se comparará DRAEM-Proyecto con DRAEM-Ref. La variante empleará un par externo en la mitad de los pasos en esperanza y usará la tapa base como objetivo de reconstrucción. Una variante mixta repartirá los pasos anómalos entre síntesis interna y externa. Para cada semilla $s$ se define
 \begin{equation}
 \Delta_{\mathrm{sint},s}=\mathrm{AU\mbox{-}PRO}_{\mathrm{Proyecto},s}-\mathrm{AU\mbox{-}PRO}_{\mathrm{Ref},s}.
 \end{equation}
