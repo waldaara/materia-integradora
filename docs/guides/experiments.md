@@ -55,7 +55,7 @@ Al añadir E8 cambiaron el código compartido y `uv.lock`. Las evidencias de pre
 | --- | --- |
 | E2 | `evaluation/03-ablations.ipynb`. Compara 10, 25, 50 y 100 % de las normales con subconjuntos anidados por semilla. Registra las imágenes usadas y compara primero en VAL. |
 | E3 | `models/draem-ref/synthetic-study.ipynb`. Audita procedencia, máscaras y cobertura de defectos de los pares sintéticos. Adjunta la revisión visual de realismo y diversidad. |
-| E4 | El mismo cuaderno entrena `draem-project` y opcionalmente `draem-mixed`. Todas las variantes ven una anomalía en el 50 % de los pasos, igual que DRAEM-Ref, para que el delta mida el tipo de anomalía y no su cantidad. En la rama del proyecto, la anomalía es un par generado elegido al azar y el objetivo de reconstrucción es su tapa original. En la mixta, la mitad de esas anomalías es procedural y la otra mitad son pares. Congela las corridas y calcula deltas por semilla frente a DRAEM-Ref con el mismo TEST. |
+| E4 | El mismo cuaderno entrena `draem-project` y opcionalmente `draem-mixed`. Todas las variantes ven una anomalía en el 50 % de los pasos, igual que DRAEM-Ref, para que el delta mida el tipo de anomalía y no su cantidad. En la rama del proyecto, la anomalía es un par generado elegido al azar y el objetivo de reconstrucción es su tapa base. En la mixta, la mitad de esas anomalías es procedural y la otra mitad son pares. Congela las corridas y calcula deltas por semilla frente a DRAEM-Ref con el mismo TEST. |
 | E5 | `evaluation/03-ablations.ipynb`. Compara aumento horizontal activado/desactivado usando todas las normales. Documenta por qué la simetría es válida para la cámara. |
 | E7 | `evaluation/04-robustness.ipynb`. Conserva los errores por captura. `evaluation/05-capture-dates.ipynb` agrupa ambas tablas de v4 por fecha y calcula intervalos pareados de sensibilidad y especificidad. Las celdas sin denominador quedan vacías. |
 | E8 | `models/supersimplenet*/` y los cuatro segmentadores. Ver la sección anterior. |
@@ -99,7 +99,7 @@ Promedio de tres semillas en VAL. Cada celda muestra la línea base y la variant
 
 AU-PRO y Dice superan a la línea base en las 18 comparaciones por semilla. No ocurre lo mismo con I-AUROC, que no cambia en Dinomaly y baja en la semilla 43 de U-Net (0,999 → 0,980). En la semilla 43 de DeepLabV3+, P-AP baja (0,543 → 0,523) y AU-PRO sube poco (0,725 → 0,748). Estos promedios son de VAL y no sustituyen la evaluación en TEST.
 
-Los experimentos de escasez y aumento generan resultados de exploración en VAL. Antes de elevar una variante al análisis final de tesis, registra la hipótesis y congela su propia selección y condiciones de comparación. La generación de imágenes sintéticas se incorpora cuando el equipo entregue los pares revisados.
+Los experimentos de escasez y aumento generan resultados de exploración en VAL. Antes de elevar una variante al análisis final de tesis, registra la hipótesis y congela su propia selección y condiciones de comparación.
 
 ## Continuar en la estación Windows
 

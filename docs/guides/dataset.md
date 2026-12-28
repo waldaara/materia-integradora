@@ -26,4 +26,18 @@ Descarga la categoría **bottle** de MVTec AD original. Consulta las condiciones
 
 ## Pares sintéticos para E3 y E4
 
-Cuando el equipo disponga del generador, guarda sus imágenes y máscaras en `data/synthetic/`. Prepara `pairs.csv` con columnas `source,image,mask,generator,defect,review`. `source` es el campo `file` de una tapa **normal de TRAIN**; `image` y `mask` son rutas relativas a `data/synthetic/`. La imagen alterada debe estar alineada con su tapa original. Usa máscaras binarias con fondo cero. Registra la revisión humana de realismo, diversidad, cobertura y correspondencia imagen–máscara antes de marcar `accepted`. Conserva la versión, parámetros y semilla del generador en sus registros de procedencia. El cuaderno calcula conteos y huellas y comprueba dimensiones, duplicados y procedencia.
+Los pares están en `data/synthetic/`, fuera de Git, con la estructura que entregó el generador:
+
+| Carpeta | Contenido |
+| --- | --- |
+| `normals-dataset-v1/images_only/` | 535 tapas normales sintéticas |
+| `anomalies-dataset-v1/images/` y `masks/` | 360 tapas con defectos trasplantados y sus máscaras |
+| `anomalies-dataset-v1/pairs.csv` | Columnas `source,image,mask,generator,defect,review` |
+
+`source` es la tapa base, relativa a `data/synthetic/`. `image` y `mask` son relativas a `anomalies-dataset-v1/`. Las máscaras son binarias con fondo cero y la imagen alterada es idéntica a su base fuera de la máscara. Cada carpeta incluye un PDF con el procedimiento, los parámetros y la semilla del generador.
+
+**Desviación del protocolo.** El plan pedía que `source` fuera una normal real de TRAIN. Las bases son normales sintéticas, porque solo hay 85 normales reales en TRAIN. Según el procedimiento, esas bases y los defectos trasplantados salen únicamente de capturas de TRAIN, así que VAL y TEST no intervienen. `pairs.csv` no identifica las capturas reales de las que sale cada par.
+
+**Revisión humana.** El equipo revisó a mano todas las imágenes, con revisión cruzada, y aprobó los 360 pares (confirmado el 28 de diciembre de 2026). No se registró un índice de acuerdo.
+
+El cuaderno calcula conteos y huellas y comprueba dimensiones, máscaras, duplicados y rutas.
