@@ -37,5 +37,81 @@
       "resize": 672,
       "crop": 588
     }
+  },
+  "unet-r512-aug": {
+    "model": "unet",
+    "changes": {
+      "resize": 512,
+      "train_batch_size": 8,
+      "augment": true
+    }
+  },
+  "unet-r512-aug-cos": {
+    "model": "unet",
+    "changes": {
+      "resize": 512,
+      "train_batch_size": 8,
+      "augment": true,
+      "params": {
+        "cosine": true
+      }
+    }
+  },
+  "unet-r768-aug": {
+    "model": "unet",
+    "changes": {
+      "resize": 768,
+      "train_batch_size": 4,
+      "augment": true
+    }
+  },
+  "unet-r768-aug-cos": {
+    "model": "unet",
+    "changes": {
+      "resize": 768,
+      "train_batch_size": 4,
+      "augment": true,
+      "params": {
+        "cosine": true
+      }
+    }
+  },
+  "segformer-r512-aug": {
+    "model": "segformer",
+    "changes": {
+      "resize": 512,
+      "train_batch_size": 8,
+      "augment": true
+    }
+  },
+  "segformer-r512-aug-cos": {
+    "model": "segformer",
+    "changes": {
+      "resize": 512,
+      "train_batch_size": 8,
+      "augment": true,
+      "params": {
+        "cosine": true
+      }
+    }
+  },
+  "segformer-r768-aug": {
+    "model": "segformer",
+    "changes": {
+      "resize": 768,
+      "train_batch_size": 4,
+      "augment": true
+    }
+  },
+  "segformer-r768-aug-cos": {
+    "model": "segformer",
+    "changes": {
+      "resize": 768,
+      "train_batch_size": 4,
+      "augment": true,
+      "params": {
+        "cosine": true
+      }
+    }
   }
 }
