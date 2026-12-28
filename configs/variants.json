@@ -1,0 +1,41 @@
+{
+  "unet-r512": {
+    "model": "unet",
+    "changes": {
+      "resize": 512
+    }
+  },
+  "unet-r768": {
+    "model": "unet",
+    "changes": {
+      "resize": 768,
+      "train_batch_size": 4
+    }
+  },
+  "segformer-r512": {
+    "model": "segformer",
+    "changes": {
+      "resize": 512
+    }
+  },
+  "segformer-r768": {
+    "model": "segformer",
+    "changes": {
+      "resize": 768,
+      "train_batch_size": 4
+    }
+  },
+  "patchcore-r512": {
+    "model": "patchcore",
+    "changes": {
+      "resize": 512
+    }
+  },
+  "dinomaly-r672": {
+    "model": "dinomaly",
+    "changes": {
+      "resize": 672,
+      "crop": 588
+    }
+  }
+}
