@@ -84,7 +84,7 @@ La exploración se hizo con la semilla 17 y solo en VAL. Se compararon AU-PRO, P
 
 Las variantes de 768 usan lote 4, de modo que el tamaño de lote y el número de pasos también cambian. Una sola semilla no permite separar diferencias pequeñas entre variantes; por eso las elegidas se repiten con las semillas 29 y 43. No se entrenaron `segformer-r768-aug-cos` ni las demás variantes con coseno a 512, porque el coseno no mejoró de forma consistente en U-Net.
 
-La receta común de 512 px con aumento se extiende a DeepLabV3+ y UPerNet (`deeplabv3plus-r512-aug` y `upernet-r512-aug`) con las tres semillas, sin exploración propia.
+La receta común de 512 px con aumento se extiende a DeepLabV3+ y UPerNet (`deeplabv3plus-r512-aug` y `upernet-r512-b4-aug`) con las tres semillas, sin exploración propia. UPerNet usa lote 4: con lote 8 ocupó 11,0 de los 11,3 GB de la GPU y se detuvo tras más de cinco horas sin terminar. Ese intento no produjo métricas.
 
 Los experimentos de escasez y aumento generan resultados de exploración en VAL. Antes de elevar una variante al análisis final de tesis, registra la hipótesis y congela su propia selección y condiciones de comparación. La generación de imágenes sintéticas se incorpora cuando el equipo entregue los pares revisados.
 

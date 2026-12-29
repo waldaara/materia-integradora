@@ -122,11 +122,11 @@
       "augment": true
     }
   },
-  "upernet-r512-aug": {
+  "upernet-r512-b4-aug": {
     "model": "upernet",
     "changes": {
       "resize": 512,
-      "train_batch_size": 8,
+      "train_batch_size": 4,
       "augment": true
     }
   }
