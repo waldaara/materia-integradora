@@ -1,0 +1,11 @@
+{
+  "image_auroc": 1.0,
+  "image_ap": 1.0,
+  "pixel_auroc": 0.9601488625097515,
+  "pixel_ap": 0.5845352802638216,
+  "au_pro": 0.8173553399251476,
+  "visible_positive_images": 98,
+  "regions": 1341,
+  "dice": 0.609816671625022,
+  "pixel_threshold": 0.456335683248045
+}

@@ -1,0 +1,54 @@
+{
+  "stage": "variant",
+  "seed": 17,
+  "config": {
+    "model": "unet",
+    "params": {
+      "encoder_name": "resnet34",
+      "encoder_weights": "imagenet"
+    },
+    "resize": 768,
+    "crop": null,
+    "train_batch_size": 4,
+    "max_epochs": 50,
+    "max_steps": -1,
+    "precision": "32-true",
+    "seeds": [
+      17,
+      29,
+      43
+    ],
+    "augment": true
+  },
+  "config_hash": "9953872cfb318cdd0f6c4fc56494bb1b2b8ad55cf501f3041be1db21709939cd",
+  "status": "PASS",
+  "lock_hash": "ceb03fda2c24fd61dae8adee23c5eb8f7f19682aae143b2f5f5bf028b74059db",
+  "python": "3.11.18 (main, Nov 24 2026, 16:57:14) [MSC v.1944 64 bit (AMD64)]",
+  "platform": "Windows-10-10.0.19045-SP0",
+  "packages": {
+    "torch": "2.6.0+cu124",
+    "torchvision": "0.21.0+cu124",
+    "anomalib": "2.6.2",
+    "lightning": "2.6.6",
+    "roboflow": "1.7.3"
+  },
+  "cuda": "12.4",
+  "implementation_hash": "9fd347303fc7e38e0b7f09d89cc879ad1189d2be7aab19a78f68c6ff6cc6fc9f",
+  "git_commit": "413394e262ca94d1ddcb05c1f56d45d2838fdd97",
+  "code_modified": false,
+  "gpu": "NVIDIA GeForce RTX 2080 Ti",
+  "driver": "610.88",
+  "dataset_hash": "b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be",
+  "dataset": "roboflow/test-bx6i4/tinplate-lid-dataset-defective/4",
+  "reference_run": "20261208T182838Z-584174a0",
+  "variant": "unet-r768-aug",
+  "fit_seconds": 2853.0486371000297,
+  "steps": 8100,
+  "smoke_inference_seconds": 0.19270130014047027,
+  "seconds": 2888.203139099991,
+  "peak_reserved_gib": 5.001953125,
+  "peak_allocated_gib": 4.338160514831543,
+  "run_id": "20261229T044329Z-7c388a2d",
+  "source_record_sha256": "b29d79c72c86c7d57a018056cc5163d71459a86fe5e81a5f34d73fd10f1415fa",
+  "weights_sha256": "2b177dcdf76dd116124e997b0b601360ae5ff53f79d093c627ef2b6acc6b92c8"
+}

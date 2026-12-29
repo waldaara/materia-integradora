@@ -86,6 +86,19 @@ Las variantes de 768 usan lote 4, de modo que el tamaño de lote y el número de
 
 La receta común de 512 px con aumento se extiende a DeepLabV3+ y UPerNet (`deeplabv3plus-r512-aug` y `upernet-r512-b4-aug`) con las tres semillas, sin exploración propia. UPerNet usa lote 4: con lote 8 ocupó 11,0 de los 11,3 GB de la GPU y se detuvo tras más de cinco horas sin terminar. Ese intento no produjo métricas.
 
+Promedio de tres semillas en VAL. Cada celda muestra la línea base y la variante elegida:
+
+| Variante elegida | I-AUROC | P-AP | AU-PRO | Dice |
+|---|---|---|---|---|
+| `unet-r768-aug` | 0,987 → 0,989 | 0,505 → 0,620 | 0,702 → 0,855 | 0,562 → 0,623 |
+| `segformer-r512-aug` | 0,950 → 0,996 | 0,530 → 0,592 | 0,717 → 0,827 | 0,542 → 0,607 |
+| `deeplabv3plus-r512-aug` | 0,957 → 0,998 | 0,533 → 0,551 | 0,715 → 0,805 | 0,546 → 0,591 |
+| `upernet-r512-b4-aug` | 0,973 → 0,988 | 0,506 → 0,593 | 0,660 → 0,829 | 0,540 → 0,614 |
+| `patchcore-r512` | 0,849 → 0,868 | 0,069 → 0,125 | 0,282 → 0,401 | 0,132 → 0,213 |
+| `dinomaly-r672` | 0,904 → 0,904 | 0,155 → 0,226 | 0,468 → 0,576 | 0,227 → 0,309 |
+
+AU-PRO y Dice superan a la línea base en las 18 comparaciones por semilla. No ocurre lo mismo con I-AUROC, que no cambia en Dinomaly y baja en la semilla 43 de U-Net (0,999 → 0,980). En la semilla 43 de DeepLabV3+, P-AP baja (0,543 → 0,523) y AU-PRO sube poco (0,725 → 0,748). Estos promedios son de VAL y no sustituyen la evaluación en TEST.
+
 Los experimentos de escasez y aumento generan resultados de exploración en VAL. Antes de elevar una variante al análisis final de tesis, registra la hipótesis y congela su propia selección y condiciones de comparación. La generación de imágenes sintéticas se incorpora cuando el equipo entregue los pares revisados.
 
 ## Continuar en la estación Windows
