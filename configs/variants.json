@@ -113,5 +113,21 @@
         "cosine": true
       }
     }
+  },
+  "deeplabv3plus-r512-aug": {
+    "model": "deeplabv3plus",
+    "changes": {
+      "resize": 512,
+      "train_batch_size": 8,
+      "augment": true
+    }
+  },
+  "upernet-r512-aug": {
+    "model": "upernet",
+    "changes": {
+      "resize": 512,
+      "train_batch_size": 8,
+      "augment": true
+    }
   }
 }

@@ -60,6 +60,32 @@ Al añadir E8 cambiaron el código compartido y `uv.lock`. Las evidencias de pre
 | E7 | `evaluation/04-robustness.ipynb`. Conserva los errores por captura. `evaluation/05-capture-dates.ipynb` agrupa ambas tablas de v4 por fecha y calcula intervalos pareados de sensibilidad y especificidad. Las celdas sin denominador quedan vacías. |
 | E8 | `models/supersimplenet*/` y los cuatro segmentadores. Ver la sección anterior. |
 
+### Selección de las variantes de entrenamiento (E9)
+
+La exploración se hizo con la semilla 17 y solo en VAL. Se compararon AU-PRO, P-AP, Dice e I-AUROC; no se usó TEST. Las variantes conservan la arquitectura, los pesos iniciales y las 50 épocas de su línea base. TEST ya se había observado en E1 y E8, así que E9 es un análisis posterior.
+
+| Variante (semilla 17, VAL) | I-AUROC | P-AP | AU-PRO | Dice | Decisión |
+|---|---|---|---|---|---|
+| `unet` (línea base) | 0,965 | 0,499 | 0,726 | 0,552 | Referencia |
+| `unet-r512` | 0,969 | 0,533 | 0,759 | 0,604 | No elegida |
+| `unet-r512-aug` | 0,980 | 0,582 | 0,836 | 0,608 | No elegida |
+| `unet-r768` | 0,785 | 0,579 | 0,834 | 0,627 | No elegida: cae I-AUROC |
+| `unet-r768-aug` | 0,993 | 0,616 | 0,860 | 0,615 | **Elegida** |
+| `unet-r768-aug-cos` | 0,982 | 0,610 | 0,848 | 0,629 | No elegida: solo mejora Dice |
+| `segformer` (línea base) | 0,953 | 0,531 | 0,707 | 0,543 | Referencia |
+| `segformer-r512` | 0,987 | 0,583 | 0,785 | 0,611 | No elegida |
+| `segformer-r512-aug` | 1,000 | 0,603 | 0,842 | 0,609 | **Elegida** |
+| `segformer-r768` | 1,000 | 0,607 | 0,831 | 0,635 | No elegida: mayor costo y menor AU-PRO |
+| `segformer-r768-aug` | 1,000 | 0,589 | 0,842 | 0,611 | No elegida: iguala a 512 con el doble de tiempo |
+| `patchcore` (línea base) | 0,843 | 0,069 | 0,281 | 0,132 | Referencia |
+| `patchcore-r512` | 0,867 | 0,125 | 0,401 | 0,213 | **Elegida** |
+| `dinomaly` (línea base) | 0,906 | 0,157 | 0,468 | 0,228 | Referencia |
+| `dinomaly-r672` | 0,901 | 0,223 | 0,577 | 0,309 | **Elegida**: mejora la localización, no la detección |
+
+Las variantes de 768 usan lote 4, de modo que el tamaño de lote y el número de pasos también cambian. Una sola semilla no permite separar diferencias pequeñas entre variantes; por eso las elegidas se repiten con las semillas 29 y 43. No se entrenaron `segformer-r768-aug-cos` ni las demás variantes con coseno a 512, porque el coseno no mejoró de forma consistente en U-Net.
+
+La receta común de 512 px con aumento se extiende a DeepLabV3+ y UPerNet (`deeplabv3plus-r512-aug` y `upernet-r512-aug`) con las tres semillas, sin exploración propia.
+
 Los experimentos de escasez y aumento generan resultados de exploración en VAL. Antes de elevar una variante al análisis final de tesis, registra la hipótesis y congela su propia selección y condiciones de comparación. La generación de imágenes sintéticas se incorpora cuando el equipo entregue los pares revisados.
 
 ## Continuar en la estación Windows
