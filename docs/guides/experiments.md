@@ -162,7 +162,7 @@ Al cerrar una variante, sustituye los tres identificadores por sus corridas apro
 $options = 'set SYNTHETIC_ACTION=evaluate&& set SYNTHETIC_VARIANT=unet-project&& set SELECTED_RUNS=RUN17,RUN29,RUN43&& '
 ```
 
-Se congela un plan nuevo en `synthetic/<pair_hash>/<variant>/` bajo la carpeta del estudio correspondiente. Se exportan el plan, las métricas y `paired-deltas.csv` con el valor de cada variante menos su control por semilla. No se sobrescriben E1 ni E8. Publica solo los registros y las tablas de `results/`. Los tres deltas por semilla no son un intervalo de confianza por pieza.
+Se congela un plan nuevo en `synthetic/<pair_hash>/<variant>/` bajo la carpeta del estudio correspondiente. La carpeta usa los primeros 12 caracteres de la huella, porque Windows limita las rutas a 260. Se exportan el plan, las métricas y `paired-deltas.csv` con el valor de cada variante menos su control por semilla. No se sobrescriben E1 ni E8. Publica solo los registros y las tablas de `results/`. Los tres deltas por semilla no son un intervalo de confianza por pieza.
 
 ## Cuánto tiempo reservar
 
