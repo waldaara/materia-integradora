@@ -1,0 +1,17 @@
+{
+  "20261231T204552Z-e407df45": {
+    "record.json": "751ff63ad026740e50715a3050e448216aa0039f6422c6693b18f9e35fe89765",
+    "threshold.json": "a6167cd7662ed5bd2352fbf03f31337e977fc26d8b71304a9285cefae7a32baf",
+    "weights.pt": "e3a5d165fb0af89023400f5f551c85965fca045c0769cc87f786ea8d5a0ffb94"
+  },
+  "20261231T205640Z-dcec5709": {
+    "record.json": "c7f234c8861858b01cce83fc637ff363365380b53404cbc01f8d7b8cb6bec496",
+    "threshold.json": "55b7d17427f4a04e1478c87f184303b36423c2c58e7aa7767dfb5c8e7d6bde76",
+    "weights.pt": "43a2cfb78b4f15cdd1cb027b85a3ffae133287648d13da879bda380bb391d64e"
+  },
+  "20261231T210840Z-bf4bb71f": {
+    "record.json": "ec276c871b865bd35f2376061d9a95845105f672cdf2da7f07cf03cd6d8dfdb8",
+    "threshold.json": "59ff016ce9b0168cfa55d900eeb95123fef0a5b8fbed01b8b91df341b6a90464",
+    "weights.pt": "3a6efdd57e162841931ffaad48024828bd504b797ae8d9f7f22fbb0deed4ffd9"
+  }
+}

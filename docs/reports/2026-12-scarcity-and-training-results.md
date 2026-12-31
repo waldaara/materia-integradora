@@ -1,4 +1,4 @@
-# Escasez, aumento y mejoras de entrenamiento (E2, E5 y E9)
+# Escasez, aumento, mejoras de entrenamiento y sintéticas (E2, E5, E9 y E4)
 
 Resultados del 31 de diciembre de 2026 sobre la versión 4 del conjunto, con las particiones originales de 648, 113 y 87 imágenes. Las líneas base son las corridas congeladas de E1 y E8 descritas en el [informe de diciembre](2026-12-baseline-results.md). Los planes, las métricas por corrida y las diferencias pareadas están en [`scarcity`](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/scarcity), [`augmentation`](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/augmentation) y [`training`](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/training).
 
@@ -65,6 +65,29 @@ Ninguna diferencia en las métricas primarias es concluyente. DRAEM-Ref rechaza 
 
 La resolución, el aumento y, en U-Net y UPerNet, el tamaño de lote cambian a la vez. Los resultados evalúan la receta completa y no cada componente. La exploración de una semilla en VAL orienta sobre ellos, pero no los separa.
 
-## 5. Pendiente
+## 5. E4: pares sintéticos en U-Net y SegFormer
 
-E4 compara el entrenamiento con pares sintéticos externos y resolverá H2. Sus 12 corridas empezaron el 31 de diciembre. Los seis modelos mejorados necesitan una captura nueva para una confirmación independiente.
+Las seis corridas añaden los 360 pares sintéticos revisados a las 648 imágenes reales y conservan las 4 050 actualizaciones de E8. El 35,7 % del conjunto de entrenamiento es sintético. El plan, las métricas y las diferencias están en [`supervision/synthetic`](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/supervision/synthetic/f7c0468b9873).
+
+| Modelo | Métrica | Solo reales (E8) | Con pares | Diferencia |
+| --- | --- | ---: | ---: | ---: |
+| U-Net | I-AUROC | 0,994 ± 0,003 | 0,990 ± 0,009 | −0,004 [−0,029; +0,020] |
+| | P-AP | 0,482 ± 0,027 | 0,518 ± 0,007 | +0,037 [−0,037; +0,110] |
+| | AU-PRO | 0,821 ± 0,019 | 0,822 ± 0,028 | +0,001 [−0,093; +0,094] |
+| | F1 | 0,972 ± 0,020 | 0,993 ± 0,000 | +0,021 [−0,029; +0,071] |
+| SegFormer | I-AUROC | 0,983 ± 0,028 | 0,988 ± 0,008 | +0,006 [−0,051; +0,063] |
+| | P-AP | 0,511 ± 0,006 | 0,526 ± 0,007 | +0,015 [+0,010; +0,020] |
+| | AU-PRO | 0,798 ± 0,016 | 0,800 ± 0,011 | +0,002 [−0,067; +0,071] |
+| | F1 | 0,989 ± 0,010 | 0,983 ± 0,004 | −0,006 [−0,039; +0,026] |
+
+- **El AU-PRO no cambia.** Las diferencias medias son de 0,002 o menos y sus intervalos incluyen el cero.
+- **La P-AP sube un poco.** Aumenta en las seis comparaciones por semilla, pero el intervalo solo excluye el cero en SegFormer, con una ganancia pequeña.
+- **Los errores cambian en sentidos opuestos.** U-Net pasa de 13 a 3 falsos positivos acumulados y sigue sin falsos negativos. SegFormer pasa de 4 a 8 falsos positivos y de 1 a 0 falsos negativos.
+- **La ganancia de E9 es mayor.** Con las 648 imágenes reales, aumentar la resolución y las transformaciones sube el AU-PRO medio en 0,091 y 0,107.
+- **Las latencias de estas corridas no son comparables.** Se midieron mientras otros entrenamientos usaban la GPU.
+
+La primera ejecución de la evaluación se detuvo antes de procesar TEST, porque la ruta de salida superaba el límite de Windows. Se acortó el nombre de la carpeta y se conservó el plan congelado.
+
+## 6. Pendiente
+
+Las seis corridas de DRAEM con pares sintéticos resolverán H2. Los seis modelos mejorados en E9 necesitan una captura nueva para una confirmación independiente.
