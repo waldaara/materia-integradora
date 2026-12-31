@@ -1,0 +1,19 @@
+{
+  "pixel_auroc": 0.790859506474937,
+  "pixel_ap": 0.08714744303833905,
+  "au_pro": 0.37895069537110637,
+  "visible_positive_images": 75,
+  "regions": 1496,
+  "image_auroc": 0.9944444444444445,
+  "image_ap": 0.9991666666666664,
+  "f1": 0.9554140127388535,
+  "precision": 0.9146341463414634,
+  "recall": 1.0,
+  "threshold": 0.04120267182588577,
+  "latency_p50_ms": 40.29350006021559,
+  "latency_p95_ms": 85.49904983956368,
+  "images_per_second": 26.430360213590742,
+  "images": 87,
+  "outside_roi": 0,
+  "inference_peak_gib": 0.10665607452392578
+}
