@@ -741,11 +741,13 @@ Supervisión (E8) & Evaluada & 18 corridas finales \\
 Robustez por fecha (E7) & Descriptiva & Tres fechas en TEST \\
 Solapamiento a corte fijo & Descriptivo & 12 corridas de E8 en TEST \\
 Diagnóstico de escala de PatchCore & Descriptivo & 3 corridas de E1 en VAL \\
-Escasez, síntesis y aumento (E2--E5) & Planificados & Diseño experimental \\
+Escasez y aumento (E2, E5) & Evaluados & 48 corridas y 12 referencias \\
+Mejoras de entrenamiento (E9) & Evaluadas & 18 corridas finales \\
+Aporte de sintéticos (E3, E4) & En ejecución & 360 pares auditados \\
 Plataforma web & Implementada & Diez configuraciones \\
 \bottomrule
 \end{tabularx}
-\nota{Estado al 15 de diciembre de 2026.}
+\nota{Estado al 31 de diciembre de 2026.}
 \end{table}
 
 \subsection{Hipótesis}
@@ -880,16 +882,19 @@ E1 Líneas base & Protocolo nativo; contrasta H1; obligatoria & TRAIN y VAL; TES
 E2 Escasez de normales & 10, 25, 50 y 100\,\%; contrasta H3; alta & Subconjuntos de TRAIN; TEST final \\
 E3 Calidad de sintéticos & Procedencia y revisión visual & Pares derivados de TRAIN \\
 E4 Aporte de sintéticos & DRAEM (H2), U-Net y SegFormer & TRAIN con variantes y TEST real \\
-E5 Aumento de datos & Con y sin reflexión horizontal & TRAIN y VAL \\
+E5 Aumento de datos & Con y sin reflexión horizontal & TRAIN y VAL; TEST final \\
 E6 Eficiencia & Latencia y memoria & Ajuste y evaluación en TEST \\
 E7 Robustez & Errores por fecha & TEST sin redistribuir \\
 E8 Supervisión & Segmentación y SuperSimpleNet & TRAIN, VAL y TEST real \\
+E9 Entrenamiento & Resolución y aumento sin cambiar la arquitectura & Selección en VAL; TEST posterior \\
 \bottomrule
 \end{tabularx}
 \nota{Elaborada a partir de \cite{paez2026}.}
 \end{table}
 
 Se fijó una configuración por modelo y se repitió con tres semillas \cite{bouthillier2021}. En cada corrida con tapas se maximizó F1 por imagen en VAL. En caso de empate se tomó el umbral menor. Una puntuación mayor o igual al umbral se interpretó como defecto. Los ajustes e informes se separaron por estudio para preservar los planes originales.
+
+E9 se añadió después de observar TEST en E1 y E8. Su propósito es estimar cuánto mejora la localización al cambiar solo el entrenamiento y el preprocesamiento. Las variantes se exploraron con la semilla 17 en VAL y las elegidas se repitieron con tres semillas. DeepLabV3+ y UPerNet recibieron la receta común de 512 píxeles sin exploración propia. Los planes de E2, E5 y E9 se congelaron antes de evaluar cada corrida una sola vez en TEST. Para cada condición se informa la diferencia pareada por semilla frente a su línea base, con un intervalo $t$ del 95\,\% de dos grados de libertad y sin corrección por comparaciones múltiples.
 
 \section{Métricas y análisis estadístico}
 \label{sec:metricas}
@@ -1056,6 +1061,81 @@ Los cuatro modelos quedaron dentro de 0,015 de Dice entre sí, una diferencia co
 
 Un Dice cercano a 0,49 indica que los contornos predichos todavía difieren de forma apreciable de los anotados, aun con supervisión completa. Parte de la diferencia puede deberse a la propia máscara: los polígonos de Roboflow delimitan la falla con trazos rectos y se proyectaron por vecino más cercano. El corte de 0,5 tampoco se calibró. Fijarlo en VAL con un criterio por píxel es una mejora posible que no se evaluó.
 
+\section{Escasez de normales y reflexión horizontal (E2 y E5)}
+\label{sec:escasez}
+
+En E2 se entrenó cada arquitectura de E1 con subconjuntos anidados de 8, 21 y 42 de las 85 normales de TRAIN. En los modelos ajustados por gradiente se conservó el número de pasos. La Tabla \ref{tab:escasez} y la Figura \ref{fig:escasez} resumen los resultados.
+
+\begin{table}[H]
+\singlespacing\setlength{\parindent}{0pt}\setlength{\RaggedRightParindent}{0pt}\small
+\caption{Resultados de E2 en TEST según la fracción de normales}
+\label{tab:escasez}
+\begin{tabularx}{\textwidth}{@{}>{\RaggedRight\arraybackslash}X>{\centering\arraybackslash}p{2.6cm}>{\centering\arraybackslash}p{2.6cm}>{\centering\arraybackslash}p{2.6cm}>{\centering\arraybackslash}p{2.6cm}@{}}
+\toprule
+Modelo & 10\,\% & 25\,\% & 50\,\% & 100\,\% \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{I-AUROC}} \\
+Dinomaly & 0,990 $\pm$ 0,003 & 0,996 $\pm$ 0,003 & 0,999 $\pm$ 0,001 & 0,997 $\pm$ 0,001 \\
+EfficientAD-S & 0,992 $\pm$ 0,003 & 0,993 $\pm$ 0,003 & 0,997 $\pm$ 0,000 & 0,996 $\pm$ 0,002 \\
+PatchCore & 0,968 $\pm$ 0,007 & 0,974 $\pm$ 0,006 & 0,978 $\pm$ 0,002 & 0,987 $\pm$ 0,003 \\
+DRAEM-Ref & 0,963 $\pm$ 0,021 & 0,922 $\pm$ 0,094 & 0,989 $\pm$ 0,011 & 0,959 $\pm$ 0,027 \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{AU-PRO}} \\
+Dinomaly & 0,233 $\pm$ 0,014 & 0,255 $\pm$ 0,006 & 0,269 $\pm$ 0,005 & 0,283 $\pm$ 0,005 \\
+EfficientAD-S & 0,342 $\pm$ 0,025 & 0,359 $\pm$ 0,018 & 0,319 $\pm$ 0,027 & 0,336 $\pm$ 0,028 \\
+PatchCore & 0,255 $\pm$ 0,029 & 0,234 $\pm$ 0,010 & 0,208 $\pm$ 0,019 & 0,194 $\pm$ 0,006 \\
+DRAEM-Ref & 0,234 $\pm$ 0,046 & 0,267 $\pm$ 0,036 & 0,252 $\pm$ 0,101 & 0,356 $\pm$ 0,137 \\
+\bottomrule
+\end{tabularx}
+\nota{Media y desviación estándar muestral de tres semillas. La columna del 100\,\% corresponde a E1.}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\caption{I-AUROC y AU-PRO en TEST según la fracción de normales de TRAIN}
+\label{fig:escasez}
+\includegraphics[width=\textwidth]{figures/scarcity-curve.png}
+\par\RaggedRight
+\nota{Media de tres semillas e intervalo $t$ del 95\,\%. Los intervalos no se truncaron en 1.}
+\end{figure}
+
+El análisis de varianza de dos factores no mostró una interacción significativa entre arquitectura y fracción ($F_{9,32}=0{,}87$; $p=0{,}56$). El resultado se mantuvo al aplicarlo sobre rangos ($p=0{,}26$). El efecto de la arquitectura fue significativo ($F_{3,32}=5{,}77$; $p=0{,}003$) y el de la fracción no ($F_{3,32}=1{,}30$; $p=0{,}29$). Con el criterio fijado, H3 no se apoya. Esto no prueba que las arquitecturas respondan igual. DRAEM-Ref aportó casi toda la varianza residual, hay tres semillas por celda y el I-AUROC está cerca de su máximo.
+
+Con ocho normales, el I-AUROC de PatchCore bajó 0,019 (intervalo de $-0{,}030$ a $-0{,}007$) y el de Dinomaly 0,007 (de $-0{,}014$ a $-0{,}001$). En los otros dos modelos el intervalo incluyó el cero. El umbral de PatchCore también se volvió menos útil: rechazó 27 de las 36 decisiones sobre normales, frente a 12 con el conjunto completo. En localización, Dinomaly perdió 0,050 de AU-PRO con el 10\,\% y PatchCore ganó 0,040 con el 25\,\%. Este diseño no permite explicar ese aumento.
+
+En E5 la reflexión horizontal no produjo diferencias concluyentes en las métricas primarias. El mayor cambio medio fue el de DRAEM-Ref, cuyo I-AUROC pasó de 0,959 a 0,994 (diferencia de $-0{,}025$ a $+0{,}096$) y cuyo AU-PRO pasó de 0,356 a 0,211 (de $-0{,}557$ a $+0{,}268$). En los demás modelos el cambio medio fue de 0,002 o menos en I-AUROC y de 0,026 o menos en AU-PRO.
+
+\section{Mejoras de entrenamiento con la misma arquitectura (E9)}
+\label{sec:entrenamiento}
+
+La Tabla \ref{tab:entrenamiento} compara cada línea base con la variante elegida en VAL. PatchCore y Dinomaly solo cambiaron la resolución de entrada. Los segmentadores combinaron mayor resolución con reflexiones y variaciones de brillo y contraste. U-Net y UPerNet usaron además lote 4 por memoria.
+
+\begin{table}[H]
+\singlespacing\footnotesize
+\caption{Resultados de E9 en TEST, línea base y variante}
+\label{tab:entrenamiento}
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{@{}Xccccc@{}}
+\toprule
+Modelo y entrada & P-AP & AU-PRO & $\Delta$ AU-PRO (IC 95\,\%) & Dice & F1 \\
+\midrule
+U-Net, 768 & 0,482 $\rightarrow$ 0,664 & 0,821 $\rightarrow$ 0,912 & 0,091 (0,041 a 0,141) & 0,483 $\rightarrow$ 0,585 & 0,972 $\rightarrow$ 0,978 \\
+UPerNet, 512 & 0,493 $\rightarrow$ 0,615 & 0,760 $\rightarrow$ 0,911 & 0,151 (0,030 a 0,273) & 0,462 $\rightarrow$ 0,568 & 0,974 $\rightarrow$ 0,996 \\
+SegFormer, 512 & 0,511 $\rightarrow$ 0,627 & 0,798 $\rightarrow$ 0,905 & 0,107 (0,079 a 0,136) & 0,476 $\rightarrow$ 0,566 & 0,989 $\rightarrow$ 0,998 \\
+DeepLabV3+, 512 & 0,508 $\rightarrow$ 0,591 & 0,810 $\rightarrow$ 0,879 & 0,069 ($-$0,011 a 0,149) & 0,461 $\rightarrow$ 0,560 & 0,963 $\rightarrow$ 0,993 \\
+Dinomaly, 588 & 0,113 $\rightarrow$ 0,145 & 0,283 $\rightarrow$ 0,421 & 0,138 (0,093 a 0,184) & -- & 0,985 $\rightarrow$ 0,987 \\
+PatchCore, 512 & 0,053 $\rightarrow$ 0,105 & 0,194 $\rightarrow$ 0,362 & 0,169 (0,157 a 0,181) & -- & 0,970 $\rightarrow$ 0,947 \\
+\bottomrule
+\end{tabularx}
+\nota{Medias de tres semillas. El corte de Dice se fijó en VAL, por lo que las líneas base difieren de la Tabla \ref{tab:overlap}. Las entradas de las líneas base son de 256 píxeles, salvo Dinomaly, de 392.}
+\end{table}
+
+El AU-PRO medio aumentó en los seis modelos y su intervalo quedó sobre cero en cinco. En DeepLabV3+ incluyó el cero, aunque la diferencia de Dice fue de 0,099 (de 0,070 a 0,128). El I-AUROC no cambió de forma concluyente en ninguno.
+
+La mejora del mapa no garantiza una mejor decisión. PatchCore rechazó 25 de las 36 decisiones sobre normales, frente a 12 de su línea base. U-Net pasó de 13 falsos positivos y ningún falso negativo a 4 y 6. SegFormer acumuló un falso negativo y ningún falso positivo, y UPerNet dos falsos positivos y ningún falso negativo. El ajuste también costó más: U-Net pasó de 5 a 46 minutos por semilla y SegFormer de 10 a 55, con corridas que en parte compartieron la GPU.
+
+El contraste evalúa la receta completa. No separa el efecto de la resolución, del aumento ni del tamaño de lote. Como TEST ya se había observado, estos valores describen una mejora posterior y no una estimación independiente.
+
 \section{Diagnóstico de escala en PatchCore}
 
 PatchCore obtuvo la menor P-AP de las arquitecturas de E1 con un banco construido a $256\times256$. Si la resolución fuera la limitación principal, procesar la imagen por partes debería mejorar sus mapas. La Tabla \ref{tab:windows} compara en VAL la vista completa con cuatro ventanas solapadas, con los mismos pesos.
@@ -1116,7 +1196,7 @@ La ventaja de especificidad de Dinomaly frente a EfficientAD-S fue de 5,6 puntos
 
 \subsection{Alcance de las hipótesis}
 
-Al comparar la última referencia de cada método en \textit{bottle} con la media de E1 se obtuvo $\tau_b=0{,}707$ para I-AUROC, con tres métodos empatados en la referencia. En AU-PRO hubo cuatro inversiones de seis pares y $\tau_b=-0{,}333$. El cambio de orden es descriptivo. H1 exige además intervalos pareados de las métricas primarias, que no se deducen de los errores binarios. H2 y H3 requieren los contrastes de síntesis y escasez, respectivamente.
+Al comparar la última referencia de cada método en \textit{bottle} con la media de E1 se obtuvo $\tau_b=0{,}707$ para I-AUROC, con tres métodos empatados en la referencia. En AU-PRO hubo cuatro inversiones de seis pares y $\tau_b=-0{,}333$. El cambio de orden es descriptivo. H1 exige además intervalos pareados de las métricas primarias, que no se deducen de los errores binarios. H3 no se apoya, porque la interacción entre arquitectura y fracción de normales no fue significativa (sección \ref{sec:escasez}). H2 requiere el contraste de síntesis.
 
 \section{Costo computacional (E6)}
 
@@ -1148,13 +1228,13 @@ Las medianas de latencia de U-Net fueron 7,11, 40,95 y 32,31 ms entre corridas. 
 \section{Desviaciones y limitaciones}
 \label{sec:limitaciones}
 
-Se registraron cuatro desviaciones principales respecto del protocolo. Primera, Dinomaly se entrenó en FP32, porque con precisión mixta FP16 la pérdida divergió en la referencia pública. Segunda, DRAEM-Ref usó la semilla 61 en lugar de la 29: esta divergió a valores no numéricos en dos intentos independientes, mientras que las semillas 17 y 43 convergieron. La semilla de reemplazo se fijó antes de observar sus resultados, y se repitieron el preflight, la referencia pública y las tres semillas de DRAEM. Tercera, el entorno se congeló con un archivo de bloqueo y no con una imagen Docker. Cuarta, la partición conservó la división de la versión 4 de Roboflow, con un grupo por imagen de origen.
+Se registraron cuatro desviaciones principales respecto del protocolo en las líneas base. Primera, Dinomaly se entrenó en FP32, porque con precisión mixta FP16 la pérdida divergió en la referencia pública. Segunda, DRAEM-Ref usó la semilla 61 en lugar de la 29: esta divergió a valores no numéricos en dos intentos independientes, mientras que las semillas 17 y 43 convergieron. La semilla de reemplazo se fijó antes de observar sus resultados, y se repitieron el preflight, la referencia pública y las tres semillas de DRAEM. Tercera, el entorno se congeló con un archivo de bloqueo y no con una imagen Docker. Cuarta, la partición conservó la división de la versión 4 de Roboflow, con un grupo por imagen de origen.
 
-E8 amplió el alcance del protocolo. En E6 se midió la latencia durante la evaluación final en TEST en lugar de VAL. No se usaron esos tiempos para ajustar los modelos.
+E8 y E9 ampliaron el alcance del protocolo. E9 se diseñó tras observar TEST, por lo que sus mejoras requieren confirmación con una captura independiente. En E6 se midió la latencia durante la evaluación final en TEST en lugar de VAL. No se usaron esos tiempos para ajustar los modelos.
 
 La fecha del 12 de julio aparece en TRAIN, VAL y TEST. Todas las normales de VAL y TEST proceden de ese día. La agrupación por fecha permite describir los errores, pero ninguna fecha de TEST está ausente de TRAIN. La independencia por pieza tampoco puede verificarse y la ausencia de anotación se interpretó como normalidad. La revisión cruzada entre compañeros abarcó aproximadamente 100 normales, sin un registro de cuáles ni un índice de concordancia. Se requiere una nueva sesión independiente para estimar transferencia a otras condiciones.
 
-El principal resultado es la distancia entre ordenar imágenes por riesgo y delinear una falla. Aumentar la resolución efectiva de PatchCore sin reconstruir su banco no la redujo. En futuras comparaciones conviene revisar primero en VAL la alineación de las máscaras, la respuesta en bordes y un banco construido a la escala de evaluación. El desempeño de los segmentadores respalda el valor práctico de disponer de máscaras bajo las condiciones estudiadas. La contribución de la síntesis externa sigue abierta.
+El principal resultado es la distancia entre ordenar imágenes por riesgo y delinear una falla. Aumentar la resolución efectiva de PatchCore sin reconstruir su banco no la redujo. Construir el banco a 512 píxeles elevó su AU-PRO de 0,194 a 0,362, a costa de más rechazos de tapas normales. En futuras comparaciones conviene revisar primero en VAL la alineación de las máscaras y la respuesta en bordes. El desempeño de los segmentadores respalda el valor práctico de disponer de máscaras bajo las condiciones estudiadas. La contribución de la síntesis externa sigue abierta.
 
 % ============================ CAPÍTULO 4 =============================
 % \capitulo{Conclusiones y recomendaciones}

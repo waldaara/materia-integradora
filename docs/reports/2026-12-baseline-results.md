@@ -182,7 +182,7 @@ Se suman tres decisiones por foto. Siguen siendo 87 fotos. **DRAEM sí tiene F1 
 
 En el [análisis pareado](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/paired-rates.csv) se promedió el acierto por foto entre semillas y se remuestrearon las mismas imágenes para ambos modelos dentro de cada clase, con 10 000 réplicas y semilla 20261214. La diferencia de especificidad Dinomaly menos EfficientAD-S fue +5,6 puntos (intervalo percentil del 95 % de −22,3 a +36,1). Frente a DRAEM fue +66,7 puntos (+44,4 a +86,1). Estos intervalos exploratorios dependen de 12 normales y no cuantifican variación entre sesiones.
 
-Para H1, el orden de E0 frente a E1 produjo τ-b de Kendall de 0,707 en I-AUROC y −0,333 en AU-PRO. Faltan intervalos pareados en las métricas primarias para aplicar el criterio original. H2 y H3 todavía no tienen el contraste de síntesis o escasez requerido.
+Para H1, el orden de E0 frente a E1 produjo τ-b de Kendall de 0,707 en I-AUROC y −0,333 en AU-PRO. Faltan intervalos pareados en las métricas primarias para aplicar el criterio original. H3 se contrasta en el [informe de E2, E5 y E9](2026-12-scarcity-and-training-results.md) y H2 depende de E4.
 
 ## 10. Qué ejecutar a continuación
 
