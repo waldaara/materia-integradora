@@ -42,7 +42,7 @@ plsuarez@espol.edu.ec}
 \maketitle
 
 \begin{abstract}
-Visual inspection of tinplate lids requires deciding whether a part is defective and showing the region that justifies its rejection. This work measures the gap between these two tasks on an industrial dataset of 848 photographs with pixel-level masks, whose training, validation, and test partitions were kept as delivered. Four anomaly detectors trained on normal parts only, PatchCore, EfficientAD-S, DRAEM, and Dinomaly, were compared with six additional configurations: SuperSimpleNet in its unsupervised and supervised regimes, and the U-Net, SegFormer, DeepLabV3+, and UPerNet segmentation networks. Each configuration was trained with three seeds, its thresholds were set on validation data, and all thirty runs were evaluated on the same 87 test images with a single evaluator. The four detectors reached an image-level area under the ROC curve between 0.959 and 0.997, yet their pixel-level average precision ranged only from 0.032 to 0.113. With training masks, pixel-level average precision rose to 0.511 and the area under the per-region overlap curve to 0.821, although the Dice coefficient at a fixed cutoff did not exceed 0.50. Processing PatchCore with tiles, without rebuilding its memory bank, degraded its localization for all three seeds. The results show that near-perfect classification can coexist with anomaly maps of limited use to an inspector.
+Visual inspection of tinplate lids requires deciding whether a part is defective and showing the region that justifies its rejection. This work measures the gap between these two tasks on an industrial dataset of 848 photographs with pixel-level masks, whose training, validation, and test partitions were kept as delivered. Four anomaly detectors trained on normal parts only, PatchCore, EfficientAD-S, DRAEM, and Dinomaly, were compared with six additional configurations: SuperSimpleNet in its unsupervised and supervised regimes, and the U-Net, SegFormer, DeepLabV3+, and UPerNet segmentation networks. Each configuration was trained with three seeds, its thresholds were set on validation data, and the thirty baseline runs were evaluated on the same 87 test images with a single evaluator. The four detectors reached an image-level area under the ROC curve between 0.959 and 0.997, yet their pixel-level average precision ranged only from 0.032 to 0.113. With training masks, pixel-level average precision rose to 0.511 and the area under the per-region overlap curve to 0.821, although the Dice coefficient at a fixed cutoff did not exceed 0.50. With as few as eight normal training images, the mean image-level area stayed at or above 0.92, and an analysis of variance found no significant interaction between architecture and data fraction. Higher input resolution, combined in the segmentation networks with data augmentation, raised the mean per-region overlap of six configurations without changing their architectures, up to 0.912, but it did not always improve the accept-or-reject decision. The results show that near-perfect classification can coexist with anomaly maps of limited use to an inspector.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -58,8 +58,9 @@ For an inspector, the rejection decision is only half of the useful output. The 
 This work studies that question on industrial tinplate lids. Its contributions are:
 \begin{itemize}
 \item A controlled comparison of ten configurations, three seeds each, that share frozen data, validation-based calibration, a real test set, and a single map evaluator.
-\item A quantification of the gap between detection and localization. Unsupervised detectors rank images almost perfectly, but their pixel-level average precision does not exceed 0.12.
+\item A quantification of the gap between detection and localization. Unsupervised detectors rank images almost perfectly, but the pixel-level average precision of their baselines does not exceed 0.12.
 \item A measurement of the effect of masks within a single family, SuperSimpleNet, and of the binary overlap reached by four supervised segmentation networks.
+\item A scarcity study with 10\% to 100\% of the normal images, and a measurement of how much resolution and augmentation improve localization with the same architectures.
 \item A negative diagnostic on tiled processing for PatchCore and an error analysis that shows how F1 can hide the rejection of good parts.
 \end{itemize}
 
@@ -103,6 +104,10 @@ The supervised extension added six configurations at $256\times256$. SuperSimple
 
 All configurations used seeds 17, 29, and 43, except DRAEM, which replaced seed 29 with seed 61 after two numerical divergences. The replacement seed was fixed before its results were observed. Runs were executed on an NVIDIA RTX 2080 Ti with 11\,GB and an environment frozen by a lock file. Each run records its configuration, seed, code revision, versions, and the fingerprints of weights and data.
 
+\subsection{Scarcity and Training Variants}
+
+Three further blocks reused the same partitions, seeds, and evaluator. The scarcity block trained the four detectors with nested subsets of 10\%, 25\%, and 50\% of the normal TRAIN images (8, 21, and 42 images), keeping the number of steps of the gradient-based models. A two-way analysis of variance on I-AUROC tested whether the effect of the fraction depends on the architecture. The flip block added horizontal reflection to the four detectors. The training block changed the input and the recipe of six baselines while keeping their architectures, initial weights, and epochs. PatchCore was rebuilt at $512\times512$ and Dinomaly was trained on $588\times588$ crops. The segmentation networks used $512\times512$ inputs, or $768\times768$ for U-Net, with horizontal and vertical flips and brightness and contrast changes of up to 20\%. U-Net and UPerNet used batch size 4 because of memory. The variants of U-Net, SegFormer, PatchCore, and Dinomaly were chosen on VAL with seed 17; DeepLabV3+ and UPerNet inherited the common recipe.
+
 \subsection{Calibration and Evaluation}
 
 The threshold of each run maximizes image-level F1 on VAL; ties are broken toward the lowest value. Weights, thresholds, and the run selection were frozen before evaluating TEST, which was used once per plan. Image-level metrics are I-AUROC, F1, and specificity. For localization, each map was projected with bilinear interpolation and each mask with nearest-neighbor interpolation onto a common $392\times392$ field, the center crop of a $448\times448$ grid. P-AUROC, P-AP, and AU-PRO were computed on that field with 65\,536 score levels. The per-region overlap at threshold $t$ is
@@ -117,7 +122,7 @@ For the segmentation networks, the binary contour was also measured with a fixed
 \mathrm{Dice}=\frac{2|A\cap B|}{|A|+|B|},\qquad \mathrm{IoU}=\frac{|A\cap B|}{|A\cup B|}.
 \label{eq:dice}
 \end{equation}
-Counts are accumulated over all images, including normal ones. The cutoff was not tuned on TEST. Latency is the median of the PyTorch model with batch size 1, after ten warm-up calls and excluding reading and preprocessing. Means and sample standard deviations across the three seeds are reported.
+Counts are accumulated over all images, including normal ones. The cutoff was not tuned on TEST. Latency is the median of the PyTorch model with batch size 1, after ten warm-up calls and excluding reading and preprocessing. Means and sample standard deviations across the three seeds are reported. Variants are compared with their baselines through paired differences by seed and 95\% $t$ intervals with two degrees of freedom, which describe variation between trainings and are not corrected for multiple comparisons.
 
 \section{Results}
 
@@ -238,6 +243,66 @@ UPerNet & 0.477 $\pm$ 0.022 & 0.313 $\pm$ 0.019 & 0.447 & 0.535 \\
 
 In eleven of the twelve runs the predicted area exceeded the annotated area. On average, slightly fewer than half of the marked pixels were defects, and slightly more than half of the annotated area was recovered. UPerNet was the least stable: it marked 151\,334 pixels with seed 17 and 307\,158 with seed 29. A Dice close to 0.49 indicates that, even with full supervision, the predicted contours differ appreciably from the reference polygons. Part of that difference may come from the annotation itself, drawn with straight segments and projected with nearest-neighbor interpolation.
 
+\subsection{Scarcity of Normal Images}
+
+Table~\ref{tab:scarcity} shows that image-level detection depended little on the number of normal images. The interaction between architecture and fraction was not significant ($F_{9,32}=0.87$, $p=0.56$; $p=0.26$ on ranks), nor was the effect of the fraction ($F_{3,32}=1.30$, $p=0.29$), whereas that of the architecture was ($F_{3,32}=5.77$, $p=0.003$). This does not prove that all architectures respond equally: DRAEM contributed almost all the residual variance, there are three seeds per cell, and I-AUROC is close to its ceiling.
+
+\begin{table}[!t]
+\renewcommand{\arraystretch}{1.2}
+\setlength{\tabcolsep}{4pt}
+\caption{TEST Results by Fraction of Normal Training Images}
+\label{tab:scarcity}
+\centering
+\begin{tabular}{l c c c c}
+\hline
+Model & 10\% & 25\% & 50\% & 100\% \\
+\hline
+\multicolumn{5}{l}{\textit{I-AUROC}} \\
+PatchCore & 0.968 & 0.974 & 0.978 & 0.987 \\
+EfficientAD-S & 0.992 & 0.993 & 0.997 & 0.996 \\
+DRAEM & 0.963 & 0.922 & 0.989 & 0.959 \\
+Dinomaly & 0.990 & 0.996 & 0.999 & 0.997 \\
+\hline
+\multicolumn{5}{l}{\textit{AU-PRO}} \\
+PatchCore & 0.255 & 0.234 & 0.208 & 0.194 \\
+EfficientAD-S & 0.342 & 0.359 & 0.319 & 0.336 \\
+DRAEM & 0.234 & 0.267 & 0.252 & 0.356 \\
+Dinomaly & 0.233 & 0.255 & 0.269 & 0.283 \\
+\hline
+\multicolumn{5}{l}{\footnotesize Mean over three seeds. Largest deviations: DRAEM, 0.094} \\
+\multicolumn{5}{l}{\footnotesize in I-AUROC at 25\% and 0.137 in AU-PRO at 100\%.}
+\end{tabular}
+\end{table}
+
+With eight images, the I-AUROC of PatchCore fell by 0.019 (95\% interval from 0.007 to 0.030) and that of Dinomaly by 0.007 (from 0.001 to 0.014). The threshold suffered more: PatchCore rejected 27 of the 36 accumulated normal decisions, against 12 with all images. Adding horizontal reflection with all normal images produced no conclusive change in I-AUROC or AU-PRO for any detector.
+
+\subsection{Resolution and Augmentation}
+
+Table~\ref{tab:training} compares each baseline with its training variant. Mean AU-PRO rose in all six configurations, and its interval excluded zero in five. I-AUROC did not change conclusively in any of them. The best map did not always bring the best decision. PatchCore rejected 25 of 36 accumulated normal decisions against 12 before, and U-Net went from 13 false positives and no false negatives to 4 and 6. SegFormer accumulated one false negative and no false positives, and UPerNet two false positives and no false negatives. The gain has a cost: training grew from 5 to 46 minutes per seed in U-Net and from 10 to 55 in SegFormer, with runs that partly shared the GPU.
+
+\begin{table}[!t]
+\renewcommand{\arraystretch}{1.2}
+\setlength{\tabcolsep}{3pt}
+\caption{Baselines and Training Variants on TEST}
+\label{tab:training}
+\centering
+\begin{tabular}{l c c c}
+\hline
+Model, input & P-AP & AU-PRO & AU-PRO difference \\
+\hline
+U-Net, 768 & 0.482 / 0.664 & 0.821 / 0.912 & 0.091 [0.041, 0.141] \\
+UPerNet, 512 & 0.493 / 0.615 & 0.760 / 0.911 & 0.151 [0.030, 0.273] \\
+SegFormer, 512 & 0.511 / 0.627 & 0.798 / 0.905 & 0.107 [0.079, 0.136] \\
+DeepLabV3+, 512 & 0.508 / 0.591 & 0.810 / 0.879 & 0.069 [$-$0.011, 0.149] \\
+Dinomaly, 588 & 0.113 / 0.145 & 0.283 / 0.421 & 0.138 [0.093, 0.184] \\
+PatchCore, 512 & 0.053 / 0.105 & 0.194 / 0.362 & 0.169 [0.157, 0.181] \\
+\hline
+\multicolumn{4}{l}{\footnotesize Baseline / variant, means over three seeds; 95\% paired intervals.}
+\end{tabular}
+\end{table}
+
+With the cutoff fixed on VAL, the mean Dice of the four segmentation networks rose from between 0.461 and 0.483 to between 0.560 and 0.585. The comparison evaluates the whole recipe and does not separate resolution, augmentation, and batch size.
+
 \subsection{Scale Diagnostic for PatchCore}
 
 If resolution limited PatchCore's localization, processing the image in parts should improve it. With the three frozen weights, VAL was evaluated with the full view, at $256\times256$ as in training, and with four $256\times256$ tiles extracted from the image resized to $448\times448$, with a 64-pixel overlap per axis and averaging in the intersection. Tiles degraded all three metrics for all three seeds (Table~\ref{tab:windows}). P-AP fell by 41\% and AU-PRO by 21\%.
@@ -260,11 +325,11 @@ Difference & $-0.157$ & $-0.028$ & $-0.058$ \\
 \end{tabular}
 \end{table}
 
-In PatchCore the seed only affects the subsampling of the memory bank, and the three runs differed by 0.004 or less, so they are not independent replicates. The most likely explanation is the change of scale: each tile shows the lid 1.75 times larger than the images used to build the bank, so normal patches also move away from their stored neighbors. The experiment rules out this setup, not tiled processing in general. The tiled ensemble of Rolih \textit{et al.} builds one model per position at the evaluation scale \cite{rolih2024}.
+In PatchCore the seed only affects the subsampling of the memory bank, and the three runs differed by 0.004 or less, so they are not independent replicates. The most likely explanation is the change of scale: each tile shows the lid 1.75 times larger than the images used to build the bank, so normal patches also move away from their stored neighbors. The experiment rules out this setup, not tiled processing in general or higher resolution. Rebuilding the bank at $512\times512$ did raise the AU-PRO of PatchCore (Table~\ref{tab:training}). The tiled ensemble of Rolih \textit{et al.} builds one model per position at the evaluation scale \cite{rolih2024}.
 
 \subsection{Decision Errors}
 
-Table~\ref{tab:errors} accumulates the decisions of the three runs of each configuration on the same 12 normal and 75 defective images. All errors occurred in the July 12 session, the only one with normal TEST images. Given the defect prevalence of TEST, a rule that rejects every lid obtains $F_1=150/162=0.926$. DRAEM with seed 61 produced exactly that decision, and with seeds 17 and 43 it rejected 7 and 11 normal images. A high F1 does not guarantee a useful threshold.
+Table~\ref{tab:errors} accumulates the decisions of the three runs of each baseline on the same 12 normal and 75 defective images. All errors occurred in the July 12 session, the only one with normal TEST images. Given the defect prevalence of TEST, a rule that rejects every lid obtains $F_1=150/162=0.926$. DRAEM with seed 61 produced exactly that decision, and with seeds 17 and 43 it rejected 7 and 11 normal images. A high F1 does not guarantee a useful threshold.
 
 \begin{table}[!t]
 \renewcommand{\arraystretch}{1.2}
@@ -294,20 +359,20 @@ To compare specificities, per-image correctness was averaged across seeds and th
 
 \section{Discussion}
 
-\textit{Image-level metrics are not enough for model selection.} All ten models exceeded 0.95 I-AUROC, but their AU-PRO ranged from 0.19 to 0.82. If the platform must show where the defect is, selection must include a pixel-level metric suited to the prevalence. With 1.34\% positive pixels, P-AP reveals differences that P-AUROC attenuates: PatchCore obtained 0.704 P-AUROC with only 0.053 P-AP.
+\textit{Image-level metrics are not enough for model selection.} All ten baselines exceeded 0.95 I-AUROC, but their AU-PRO ranged from 0.19 to 0.82. If the platform must show where the defect is, selection must include a pixel-level metric suited to the prevalence. With 1.34\% positive pixels, P-AP reveals differences that P-AUROC attenuates: PatchCore obtained 0.704 P-AUROC with only 0.053 P-AP.
 
 \textit{Masks are the most valuable available resource.} In this domain, annotating real defects produced much larger localization gains than any change of unsupervised architecture. Differences among segmentation networks were small relative to their seed-to-seed variation, so the choice among them can rest on cost and stability. U-Net combines the highest AU-PRO, a 26.8\,ms median latency, and 5 minutes of training per seed, although its median latency ranged from 7.1 to 41.0\,ms across runs.
 
-\textit{Unsupervised localization requires a different diagnosis.} The degradation of PatchCore with tiles indicates that increasing resolution without rebuilding the model of normality does not close the gap. Causes still to be isolated include mask alignment, the response at edges, and the normal variation of the surface.
+\textit{Unsupervised localization requires a different diagnosis.} The degradation of PatchCore with tiles indicates that increasing resolution without rebuilding the model of normality does not help. Rebuilding it at a higher resolution improved the maps of PatchCore and Dinomaly, but their P-AP stayed below 0.15, far from the segmentation networks. Causes still to be isolated include mask alignment, the response at edges, and the normal variation of the surface.
 
 \subsection{Threats to Validity}
 \label{sec:threats}
 
-The partition keeps the provider's split by source image, but the TEST dates also appear in TRAIN and independence by part cannot be verified. Results may be optimistic with respect to a new session. TEST contains only 12 normal images, which limits the precision of specificity and I-AUROC. The normal label was derived from the absence of annotation. Annotators cross-reviewed each other's work, covering approximately 400 defective and 100 normal images, but the images were not annotated twice independently, so no inter-annotator agreement is reported. The overlap and tiling analyses were performed after TEST had been observed and are descriptive. Comparisons across families change extractor, resolution, and budget at the same time, and describe complete configurations.
+The partition keeps the provider's split by source image, but the TEST dates also appear in TRAIN and independence by part cannot be verified. Results may be optimistic with respect to a new session. TEST contains only 12 normal images, which limits the precision of specificity and I-AUROC. The normal label was derived from the absence of annotation. Annotators cross-reviewed each other's work, covering approximately 400 defective and 100 normal images, but the images were not annotated twice independently, so no inter-annotator agreement is reported. The overlap and tiling analyses were performed after TEST had been observed and are descriptive. The training variants were chosen on VAL, but they were also designed after observing TEST, so their gains need confirmation on new captures. Comparisons across families change extractor, resolution, and budget at the same time, and describe complete configurations.
 
 \section{Conclusions}
 
-On tinplate lids, anomaly detectors trained on normal images only separate defective parts almost without error, but their maps match the annotated defects poorly: the best P-AP was 0.113. Training masks raised P-AP to 0.511 and AU-PRO to 0.821, with lightweight segmentation networks that train in minutes. Even so, Dice at a fixed cutoff did not exceed 0.50, and processing PatchCore with tiles without rebuilding its bank degraded localization. For an inspection platform, model selection should combine a pixel-level metric with specificity at the operating threshold. The next step is to measure, with the same seeds and budgets, whether external synthetic pairs improve these baselines, and to confirm the results on an independent capture session.
+On tinplate lids, anomaly detectors trained on normal images only separate defective parts almost without error, but their maps match the annotated defects poorly: the best P-AP was 0.113. Training masks raised P-AP to 0.511 and AU-PRO to 0.821, with lightweight segmentation networks that train in minutes. Higher resolution and augmentation took the same networks to 0.664 and 0.912, with a Dice below 0.60. Detection remained high with as few as eight normal images, and the data do not support an interaction between architecture and scarcity. For an inspection platform, model selection should combine a pixel-level metric with specificity at the operating threshold. The next step is to measure, with the same seeds and budgets, whether external synthetic pairs improve these baselines, and to confirm the results on an independent capture session.
 
 \begin{thebibliography}{00}
 \bibitem{czimmermann2020} T. Czimmermann \textit{et al.}, ``Visual-based defect detection and classification approaches for industrial applications---A survey,'' \textit{Sensors}, vol. 20, no. 5, art. 1459, 2020, doi: 10.3390/s20051459.
