@@ -99,7 +99,7 @@ Promedio de tres semillas en VAL. Cada celda muestra la línea base y la variant
 
 AU-PRO y Dice superan a la línea base en las 18 comparaciones por semilla. No ocurre lo mismo con I-AUROC, que no cambia en Dinomaly y baja en la semilla 43 de U-Net (0,999 → 0,980). En la semilla 43 de DeepLabV3+, P-AP baja (0,543 → 0,523) y AU-PRO sube poco (0,725 → 0,748). Estos promedios son de VAL y no sustituyen la evaluación en TEST.
 
-`evaluation/08-variants.ipynb` congeló y evaluó una vez en TEST los bloques E2, E5 y E9 el 31 de diciembre de 2026. `evaluation/09-scarcity.ipynb` calcula la curva y el ANOVA de H3 a partir de la tabla congelada. Los resultados están en el [informe](../reports/2026-12-scarcity-and-training-results.md).
+`evaluation/08-variants.ipynb` congeló y evaluó una vez en TEST los bloques E2, E5 y E9 el 31 de diciembre de 2026. `evaluation/09-scarcity.ipynb` calcula la curva y el ANOVA de H3 a partir de la tabla congelada. Las cuatro variantes de E4 se evaluaron una vez entre el 31 de diciembre de 2026 y el 1 de enero de 2027. Los resultados están en el [informe](../reports/2026-12-scarcity-and-training-results.md).
 
 Los experimentos de escasez y aumento generan resultados de exploración en VAL. Antes de elevar una variante al análisis final de tesis, registra la hipótesis y congela su propia selección y condiciones de comparación.
 
