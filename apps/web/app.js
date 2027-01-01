@@ -24,6 +24,9 @@ const state = {
   sort: { key: null, dir: -1 },
   overlapMetric: "dice",
   pairedMetric: "specificity",
+  trainingMetric: "au_pro",
+  scarcityMetric: "image_auroc",
+  deltaMetric: "au_pro",
   viewer: null,
 };
 
@@ -44,6 +47,9 @@ const esc = (text) =>
 const label = (name) => state.byName[name]?.label ?? name;
 const isSup = (name) => !!state.byName[name]?.supervised;
 const family = (name) => (isSup(name) ? "Supervisado" : "No supervisado");
+/* Las variantes de E9 comparten arquitectura con una línea base, pero se eligieron después de ver TEST. */
+const isVar = (name) => !!state.byName[name]?.variant;
+const baseOf = (name) => state.byName[name]?.base ?? name;
 const mean = (values) => values.reduce((a, b) => a + b, 0) / values.length;
 const sd = (values) => {
   if (values.length < 2) return 0;
@@ -89,6 +95,9 @@ function drawCharts() {
   if (visible("#dots")) drawDots();
   if (visible("#overlap")) drawOverlap();
   if (visible("#forest")) drawForest();
+  if (visible("#training")) drawTraining();
+  if (visible("#scarcity")) drawScarcity();
+  if (visible("#deltas")) drawDeltas();
 }
 window.addEventListener("hashchange", route);
 const bar = $(".bar");
@@ -116,6 +125,9 @@ function refresh(control) {
     renderCards();
     if (state.viewer) renderViewer();
   }
+  if (control === "trainingMetric") drawTraining();
+  if (control === "scarcityMetric") drawScarcity();
+  if (control === "deltaMetric") drawDeltas();
   if (control === "scatterY") drawScatter();
   if (control === "spread") drawResultsTable();
   if (control === "overlapMetric") drawOverlap();
@@ -618,6 +630,27 @@ function buildSummary(study) {
       put(model, "iou", overlap.map((o) => o.iou));
     }
   }
+  // Variantes de E9: sus corridas vienen de training/runs.csv, con la condición como nombre del modelo.
+  const first = runs[0]?.run;
+  const dates = study.by_date.filter((d) => d.run === first);
+  const normals = dates.reduce((a, d) => a + d.normal, 0);
+  const positives = dates.reduce((a, d) => a + d.defect, 0);
+  const variantRuns = (study.training ?? []).filter((r) => r.condition !== "reference");
+  for (const condition of new Set(variantRuns.map((r) => r.condition))) {
+    const rows = variantRuns.filter((r) => r.condition === condition);
+    for (const key of Object.keys(METRICS)) {
+      if (key === "fit_minutes") put(condition, key, rows.map((r) => r.fit_seconds / 60));
+      else if (rows[0][key] != null) put(condition, key, rows.map((r) => r[key]));
+    }
+    // Sin tabla por fecha: los falsos positivos salen de la precisión y la exhaustividad.
+    if (normals) {
+      put(condition, "specificity", rows.map((r) => {
+        const tp = r.recall * positives;
+        return 1 - (r.precision > 0 ? tp / r.precision - tp : 0) / normals;
+      }));
+    }
+    if (rows[0].dice_fixed != null) put(condition, "dice", rows.map((r) => r.dice_fixed));
+  }
   // Las medias de results/ prevalecen: el intervalo publicado usa la misma t de Student.
   for (const row of study.summary) {
     const target = out[row.model]?.[row.variable];
@@ -630,7 +663,7 @@ const summaryOf = (name) => state.summary?.[name] ?? {};
 const modelOrder = () =>
   state.models
     .map((m) => m.name)
-    .filter((n) => state.summary?.[n])
+    .filter((n) => state.summary?.[n] && !isVar(n))
     .sort((a, b) => isSup(b) - isSup(a) || (summaryOf(b).au_pro?.mean ?? 0) - (summaryOf(a).au_pro?.mean ?? 0));
 
 function best(key, names = modelOrder()) {
@@ -1025,6 +1058,209 @@ function drawWindows() {
     </tbody>`;
 }
 
+/* ---------- Mejoras ---------- */
+
+const RECIPES = {
+  "unet-r768-aug": "768 px · lote 4 · aumento",
+  "upernet-r512-b4-aug": "512 px · lote 4 · aumento",
+  "segformer-r512-aug": "512 px · aumento",
+  "deeplabv3plus-r512-aug": "512 px · aumento",
+  "dinomaly-r672": "672 px, recorte de 588",
+  "patchcore-r512": "512 px",
+};
+const SYNTHETIC = {
+  "unet-project": ["U-Net", "E4 · con pares sintéticos"],
+  "segformer-project": ["SegFormer", "E4 · con pares sintéticos"],
+  "draem-project": ["DRAEM-Proyecto", "E4 · solo pares, sin su síntesis"],
+  "draem-mixed": ["DRAEM mixta", "E4 · pares y síntesis propia"],
+};
+const NORMALS = { 0.1: 8, 0.25: 21, 0.5: 42, 1: 85 };
+const metricName = (key) => (key === "dice_fixed" ? "Dice" : METRICS[key]?.name ?? key);
+const clearOf = (r) => r.ci_low > 0 || r.ci_high < 0;
+
+function drawGainKpis() {
+  const deltas = state.study.training_deltas ?? [];
+  if (!deltas.length) return;
+  const auPro = deltas.filter((d) => d.metric === "au_pro");
+  const top = auPro.reduce((a, b) => (b.mean > a.mean ? b : a));
+  const bestVariant = Object.keys(RECIPES).filter((n) => summaryOf(n).au_pro).reduce((a, b) => (summaryOf(b).au_pro.mean > summaryOf(a).au_pro.mean ? b : a));
+  // La arquitectura de cada variante sale de sus corridas, no de los modelos cargados en la API.
+  const baseOf = (condition) => (state.study.training ?? []).find((r) => r.condition === condition)?.model ?? condition;
+  const spec = (n) => summaryOf(n).specificity?.mean;
+  const h3 = (state.study.anova ?? []).find((r) => r.scale === "value" && r.source === "interaction");
+  const h2 = (state.study.synthetic ?? []).find((r) => r.variant === "draem-project" && r.metric === "au_pro");
+  const cards = [
+    ["Mejor localización", fmt(summaryOf(bestVariant).au_pro.mean), `${label(baseOf(bestVariant))} E9 · AU-PRO`, `Su línea base: ${fmt(summaryOf(baseOf(bestVariant)).au_pro?.mean)}`],
+    ["Mayor ganancia de AU-PRO", signed(top.mean, 3), `${label(top.model)} · ${RECIPES[top.condition]}`, spec(top.condition) != null ? `Especificidad ${fmt(spec(top.model), 2)} → ${fmt(spec(top.condition), 2)}` : ""],
+    h3 && ["Escasez de normales · H3", `p = ${fmt(h3.p, 2)}`, "Interacción arquitectura × fracción", `F(${h3.df}, 32) = ${fmt(h3.f, 2)} · no se apoya`],
+    h2 && ["Pares sintéticos · H2", signed(h2.mean, 3), "AU-PRO de DRAEM-Proyecto", `IC 95 % ${signed(h2.ci_low, 3)} a ${signed(h2.ci_high, 3)} · no se apoya`],
+  ].filter(Boolean);
+  $("#gain-kpis").innerHTML = cards
+    .map(([title, value, model, note]) => `<div class="kpi"><span class="label">${title}</span><b>${value}</b><span class="kpi-model">${esc(model)}</span><span class="kpi-note">${esc(note)}</span></div>`)
+    .join("");
+}
+
+/* Pesa de la línea base a la variante y, a la derecha, la diferencia pareada con su intervalo. */
+function drawTraining() {
+  const host = $("#training");
+  const key = state.trainingMetric;
+  const runs = state.study.training ?? [];
+  const avg = (model, condition) => mean(runs.filter((r) => r.model === model && r.condition === condition).map((r) => r[key]));
+  const rows = (state.study.training_deltas ?? [])
+    .filter((d) => d.metric === key)
+    .map((d) => ({ ...d, from: avg(d.model, "reference"), to: avg(d.model, d.condition) }))
+    .sort((a, b) => b.mean - a.mean);
+  const W = width(host);
+  const narrow = W < 640;
+  const row = 46;
+  const m = { t: 30, r: 64, b: 34, l: narrow ? 118 : 170 };
+  const H = m.t + m.b + row * rows.length;
+  const split = m.l + (W - m.l - m.r) * 0.56;
+  const gap = 28;
+  const values = rows.flatMap((r) => [r.from, r.to]);
+  const d1 = niceDomain(Math.min(...values), Math.max(...values), 0.08);
+  if (d1[1] > 1) d1[1] = 1;
+  const x1 = (v) => m.l + ((v - d1[0]) / (d1[1] - d1[0])) * (split - m.l);
+  const lim = Math.max(0.02, ...rows.flatMap((r) => [Math.abs(r.ci_low), Math.abs(r.ci_high)])) * 1.1;
+  const x2 = (v) => split + gap + ((v + lim) / (2 * lim)) * (W - m.r - split - gap);
+  const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${metricName(key)}: línea base frente a variante E9` });
+  for (const v of ticksFor(d1, narrow ? 3 : 5)) {
+    svg("line", { x1: x1(v), x2: x1(v), y1: m.t, y2: H - m.b, class: "grid" }, root);
+    svg("text", { x: x1(v), y: H - m.b + 18, class: "tick", "text-anchor": "middle" }, root).textContent = fmt(v, 2);
+  }
+  for (const v of ticksFor([-lim, lim], narrow ? 2 : 4)) {
+    svg("line", { x1: x2(v), x2: x2(v), y1: m.t, y2: H - m.b, class: Math.abs(v) < 1e-9 ? "zero" : "grid" }, root);
+    svg("text", { x: x2(v), y: H - m.b + 18, class: "tick", "text-anchor": "middle" }, root).textContent = `${v > 0 ? "+" : ""}${fmt(v, 2)}`;
+  }
+  svg("text", { x: m.l, y: 14, class: "axis-title" }, root).textContent = narrow ? "base ○ → E9 ●" : `${metricName(key)} · base ○ → E9 ●`;
+  svg("text", { x: W - m.r, y: 14, class: "axis-title", "text-anchor": "end" }, root).textContent = narrow ? "diferencia" : "Diferencia pareada";
+  rows.forEach((r, i) => {
+    const cy = m.t + row * i + row / 2;
+    const clear = clearOf(r);
+    const g = svg("g", { class: `forest-row ${clear ? "clear" : ""}` }, root);
+    svg("rect", { x: 0, y: cy - row / 2, width: W, height: row, class: "hit" }, g);
+    svg("text", { x: m.l - 14, y: cy - 2, class: "row-label", "text-anchor": "end" }, g).textContent = label(r.model);
+    svg("text", { x: m.l - 14, y: cy + 13, class: "row-sub", "text-anchor": "end" }, g).textContent = RECIPES[r.condition] ?? r.condition;
+    svg("line", { x1: x1(r.from), x2: x1(r.to), y1: cy, y2: cy, class: "link" }, g);
+    svg("circle", { cx: x1(r.from), cy, r: 4.5, class: "from" }, g);
+    svg("circle", { cx: x1(r.to), cy, r: 4.5, class: "to" }, g);
+    svg("line", { x1: x2(r.ci_low), x2: x2(r.ci_high), y1: cy, y2: cy, class: "ci" }, g);
+    svg("rect", { x: x2(r.mean) - 5, y: cy - 5, width: 10, height: 10, class: "est", transform: `rotate(45 ${x2(r.mean)} ${cy})` }, g);
+    svg("text", { x: W - m.r + 12, y: cy + 4, class: "row-value" }, g).textContent = signed(r.mean, 3);
+    const html = `<b>${esc(label(r.model))} · ${esc(RECIPES[r.condition] ?? r.condition)}</b><span>${metricName(key)} en TEST, tres semillas</span><table>
+      <tr><td>Línea base</td><td>${fmt(r.from)}</td></tr><tr><td>Variante E9</td><td>${fmt(r.to)}</td></tr>
+      <tr><td>Diferencia</td><td>${signed(r.mean, 3)}</td></tr><tr><td>IC 95 %</td><td>${signed(r.ci_low, 3)} a ${signed(r.ci_high, 3)}</td></tr></table>`;
+    g.addEventListener("mousemove", (e) => showTip(e, html));
+    g.addEventListener("mouseleave", hideTip);
+  });
+  host.replaceChildren(root);
+}
+
+/* Curva por modelo según el número de normales de TRAIN, con el intervalo de cada punto. */
+function drawScarcity() {
+  const host = $("#scarcity");
+  const key = state.scarcityMetric;
+  const rows = (state.study.curve ?? []).filter((r) => r.metric === key);
+  const models = [...new Set(rows.map((r) => r.model))].sort((a, b) => {
+    const last = (n) => rows.find((r) => r.model === n && r.fraction === 1)?.mean ?? 0;
+    return last(b) - last(a);
+  });
+  const fractions = [...new Set(rows.map((r) => r.fraction))].sort((a, b) => a - b);
+  const W = width(host);
+  const H = Math.round(Math.min(360, Math.max(280, W * 0.62)));
+  const m = { t: 16, r: 112, b: 44, l: 48 };
+  // La escala sigue a las medias: los intervalos de DRAEM-Ref, muy anchos, se recortan en el borde.
+  const all = rows.map((r) => r.mean);
+  const d = niceDomain(Math.min(...all), Math.max(...all), 0.25);
+  if (d[1] > 1) d[1] = 1;
+  const x = (f) => m.l + (fractions.indexOf(f) / (fractions.length - 1)) * (W - m.l - m.r);
+  const y = (v) => H - m.b - ((Math.min(Math.max(v, d[0]), d[1]) - d[0]) / (d[1] - d[0])) * (H - m.t - m.b);
+  const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${metricName(key)} según las normales de entrenamiento` });
+  for (const v of ticksFor(d, 5)) {
+    svg("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: "grid" }, root);
+    svg("text", { x: m.l - 8, y: y(v) + 4, class: "tick", "text-anchor": "end" }, root).textContent = fmt(v, 2);
+  }
+  for (const f of fractions) svg("text", { x: x(f), y: H - m.b + 18, class: "tick", "text-anchor": "middle" }, root).textContent = NORMALS[f] ?? f;
+  svg("text", { x: W - m.r, y: H - 8, class: "axis-title", "text-anchor": "end" }, root).textContent = "normales en TRAIN →";
+  // Etiquetas al final de cada línea, separadas para que no se monten.
+  const ends = models.map((n) => ({ n, y: y(rows.find((r) => r.model === n && r.fraction === fractions.at(-1)).mean) })).sort((a, b) => a.y - b.y);
+  ends.forEach((e, i) => (e.ly = Math.max(e.y, i ? ends[i - 1].ly + 15 : m.t)));
+  const groups = {};
+  models.forEach((name, i) => {
+    const points = fractions.map((f) => rows.find((r) => r.model === name && r.fraction === f));
+    const g = svg("g", { class: `series s${i}` }, root);
+    groups[name] = g;
+    svg("path", { d: points.map((p, j) => `${j ? "L" : "M"}${x(p.fraction)},${y(p.mean)}`).join(""), class: "line" }, g);
+    for (const p of points) {
+      svg("line", { x1: x(p.fraction), x2: x(p.fraction), y1: y(p.ci_low), y2: y(p.ci_high), class: "whisker" }, g);
+      svg("circle", { cx: x(p.fraction), cy: y(p.mean), r: 3.5, class: "node" }, g);
+    }
+    const end = ends.find((e) => e.n === name);
+    svg("text", { x: W - m.r + 12, y: end.ly + 4, class: "pt-label" }, g).textContent = label(name);
+    const html = `<b>${esc(label(name))}</b><span>${metricName(key)} en TEST, media e IC 95 %</span><table>${points
+      .map((p) => `<tr><td>${NORMALS[p.fraction]} normales</td><td>${fmt(p.mean)} <small>(${fmt(p.ci_low)}–${fmt(p.ci_high)})</small></td></tr>`)
+      .join("")}</table>`;
+    g.addEventListener("mousemove", (e) => {
+      showTip(e, html);
+      Object.entries(groups).forEach(([n, other]) => other.classList.toggle("dim", n !== name));
+    });
+    g.addEventListener("mouseleave", () => {
+      hideTip();
+      Object.values(groups).forEach((other) => other.classList.remove("dim"));
+    });
+  });
+  host.replaceChildren(root);
+  const h3 = (state.study.anova ?? []).find((r) => r.scale === "value" && r.source === "interaction");
+  $("#scarcity-note").textContent = h3
+    ? `H3 no se apoya: en el ANOVA del I-AUROC, la interacción entre arquitectura y fracción da F(${h3.df}, 32) = ${fmt(h3.f, 2)} y p = ${fmt(h3.p, 2)}. Con tres semillas la potencia es baja y DRAEM aporta casi toda la variación residual.`
+    : "";
+}
+
+/* Diferencias pareadas de E5 y E4 en un mismo bosque, separadas por experimento. */
+function drawDeltas() {
+  const host = $("#deltas");
+  const key = state.deltaMetric;
+  const rows = [
+    ...(state.study.flip_deltas ?? [])
+      .filter((r) => r.metric === key && r.condition === "flip")
+      .map((r) => ({ ...r, name: label(r.model), sub: "E5 · con reflexión", group: "E5" })),
+    ...(state.study.synthetic ?? [])
+      .filter((r) => r.metric === key)
+      .map((r) => ({ ...r, name: SYNTHETIC[r.variant]?.[0] ?? r.variant, sub: SYNTHETIC[r.variant]?.[1] ?? "E4", group: "E4" })),
+  ];
+  const W = width(host);
+  const row = 42;
+  const narrow = W < 480;
+  const m = { t: 22, r: 66, b: 34, l: narrow ? 146 : 196 };
+  const H = m.t + m.b + row * rows.length + 12;
+  const lim = Math.max(0.02, ...rows.flatMap((r) => [Math.abs(r.ci_low), Math.abs(r.ci_high)])) * 1.08;
+  const x = (v) => m.l + ((v + lim) / (2 * lim)) * (W - m.l - m.r);
+  const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Diferencias pareadas de ${metricName(key)}` });
+  for (const v of ticksFor([-lim, lim], 4)) {
+    svg("line", { x1: x(v), x2: x(v), y1: m.t, y2: H - m.b, class: Math.abs(v) < 1e-9 ? "zero" : "grid" }, root);
+    svg("text", { x: x(v), y: H - m.b + 18, class: "tick", "text-anchor": "middle" }, root).textContent = `${v > 0 ? "+" : ""}${fmt(v, 2)}`;
+  }
+  svg("text", { x: x(-lim), y: 12, class: "axis-title" }, root).textContent = narrow ? "←" : "← empeora";
+  svg("text", { x: x(lim), y: 12, class: "axis-title", "text-anchor": "end" }, root).textContent = narrow ? "mejora →" : "mejora →";
+  rows.forEach((r, i) => {
+    const cy = m.t + row * i + row / 2 + (r.group === "E4" ? 12 : 0);
+    if (i && r.group !== rows[i - 1].group) svg("line", { x1: 0, x2: W, y1: cy - row / 2 - 6, y2: cy - row / 2 - 6, class: "divider" }, root);
+    const g = svg("g", { class: `forest-row ${clearOf(r) ? "clear" : ""}` }, root);
+    svg("rect", { x: 0, y: cy - row / 2, width: W, height: row, class: "hit" }, g);
+    svg("text", { x: m.l - 14, y: cy - 2, class: "row-label", "text-anchor": "end" }, g).textContent = r.name;
+    svg("text", { x: m.l - 14, y: cy + 13, class: "row-sub", "text-anchor": "end" }, g).textContent = r.sub;
+    svg("line", { x1: x(r.ci_low), x2: x(r.ci_high), y1: cy, y2: cy, class: "ci" }, g);
+    svg("rect", { x: x(r.mean) - 5, y: cy - 5, width: 10, height: 10, class: "est", transform: `rotate(45 ${x(r.mean)} ${cy})` }, g);
+    svg("text", { x: W - m.r + 12, y: cy + 4, class: "row-value" }, g).textContent = signed(r.mean, 3);
+    const html = `<b>${esc(r.name)}</b><span>${esc(r.sub)} · ${metricName(key)}</span><table>
+      <tr><td>Diferencia</td><td>${signed(r.mean, 3)}</td></tr><tr><td>IC 95 %</td><td>${signed(r.ci_low, 3)} a ${signed(r.ci_high, 3)}</td></tr>
+      <tr><td>Semillas</td><td>${r.count}</td></tr></table>`;
+    g.addEventListener("mousemove", (e) => showTip(e, html));
+    g.addEventListener("mouseleave", hideTip);
+  });
+  host.replaceChildren(root);
+}
+
 /* ---------- Arranque ---------- */
 
 async function loadModels() {
@@ -1070,6 +1306,7 @@ async function loadStudy(request = fetch("/api/study")) {
   drawCharts();
   drawDates();
   drawWindows();
+  drawGainKpis();
 }
 
 let resizeTimer;

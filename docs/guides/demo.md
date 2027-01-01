@@ -2,20 +2,21 @@
 
 La demo recibe una foto de una tapa y la pasa en paralelo por los cinco modelos no supervisados (PatchCore, EfficientAD-S, Dinomaly, DRAEM-Ref y SuperSimpleNet) y los cinco supervisados de E8 (SuperSimpleNet-sup, U-Net, DeepLabV3+, SegFormer y UPerNet). Además muestra los resultados del estudio en TEST y los análisis complementarios. Sirve para presentar los modelos; no reemplaza la evaluación de los cuadernos ni reproduce sus métricas.
 
-La página tiene cuatro secciones:
+La página tiene cinco secciones:
 
 | Sección | Contenido |
 | --- | --- |
 | Inspección | Veredicto conjunto, margen de cada modelo frente a su umbral y una tarjeta por modelo con la imagen, el mapa o la máscara. Un clic abre el visor con la imagen original, la capa elegida y las métricas de TEST del modelo. |
 | Resultados | Mejores valores por métrica, dispersión de detección frente a localización, gráfica por métrica con intervalo t del 95 % y cada semilla, tabla completa ordenable y tabla de costo. |
 | Análisis | Dice e IoU de los segmentadores, contrastes pareados de especificidad y sensibilidad con intervalo bootstrap, errores por fecha de captura y PatchCore con imagen completa frente a ventanas. |
+| Mejoras | Experimentos posteriores: de la línea base a cada variante de E9 con su diferencia pareada, la curva de E2 según el número de normales con el ANOVA de H3, y las diferencias de E5 y E4 con la prueba de H2. |
 | Método | Particiones, protocolo, definición de cada métrica y guía de lectura. |
 
 | Ruta | Contenido |
 | --- | --- |
 | `apps/api/` | API FastAPI que carga los pesos y ejecuta la inferencia |
 | `apps/api/models.json` | Corrida elegida para cada modelo |
-| `results/studies/` | Resúmenes de TEST y análisis que la página muestra en Resultados y Análisis |
+| `results/studies/` | Resúmenes de TEST y análisis que la página muestra en Resultados, Análisis y Mejoras |
 | `apps/web/` | Página estática (HTML, CSS y JS sin compilación) que sirve la misma API, con la tipografía Geist incluida en `fonts/` (licencia OFL) |
 | `Dockerfile`, `compose.yaml` | Imagen de la demo y arranque con GPU |
 
@@ -54,31 +55,38 @@ Para usar otra semilla, cambia el identificador de corrida en ese archivo y reco
 | --- | --- |
 | `GET /api/models` | Dispositivo, valores iniciales de la máscara y, por modelo, etiqueta, corrida, umbral, preprocesamiento, si está cargado y sus métricas medias de TEST |
 | `POST /api/predict` | Para la imagen del campo `file`: `views`, con lo que ve cada preprocesamiento en JPEG, una sola vez aunque lo compartan varios modelos; `server_ms`, el tiempo total en el servidor; y por modelo, puntuación, umbral, veredicto, margen, tiempo de inferencia, `view` (la clave de su vista) y `level` (PNG en escala de grises del mapa: probabilidad en los segmentadores y mapa normalizado en el resto) |
-| `GET /api/study` | Tablas del estudio en JSON: `summary`, `runs`, `by_date`, `paired`, `overlap` y `windows`, con las corridas de cada plan. Sale de `results/studies/<huella>/` y solo existe si todas las corridas de `models.json` comparten la misma huella de conjunto |
+| `GET /api/study` | Tablas del estudio en JSON: `summary`, `runs`, `by_date`, `paired`, `overlap` y `windows`, con las corridas de cada plan; `curve`, `anova` y `scarcity_deltas` de E2; `flip_deltas` de E5; `training` y `training_deltas` de E9; y `synthetic`, las diferencias por semilla de E4 resumidas con un intervalo t. Sale de `results/studies/<huella>/` y solo existe si todas las corridas de `models.json` comparten la misma huella de conjunto |
 
-## Ejecutar en la estación Windows con GPU
+## Ejecutar en la estación y verla desde otro equipo
 
-Hace falta Docker Desktop con el motor WSL 2. El controlador NVIDIA de la estación ya expone CUDA a WSL. Desde la raíz del clon, en PowerShell:
+Es la forma habitual: los pesos ya están en la estación y la inferencia usa su GPU. La estación no tiene Docker, así que la API corre con el entorno del proyecto y tres dependencias que `uv` añade al vuelo, sin tocar `uv.lock`. Desde `apps\api`, en PowerShell:
 
 ```powershell
-git switch main
-git pull
-$runs = (Get-Content apps\api\models.json | ConvertFrom-Json).PSObject.Properties.Value
-foreach ($r in $runs) { "{0}  {1}" -f $r, (Test-Path "artifacts\runs\$r\weights.pt") }
-docker compose up --build
+uv run --project ..\.. --no-sync --with fastapi --with "uvicorn[standard]" --with python-multipart python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Las diez líneas deben mostrar `True`. La primera construcción descarga PyTorch con CUDA 12.4 y los backbones de PatchCore, Dinomaly y SuperSimpleNet, así que tarda varios minutos. Después abre <http://localhost:8000>. La línea de estado de la página indica el dispositivo (`cuda`) y si falta algún modelo. `compose.yaml` monta `artifacts\runs` como `/weights` en modo lectura; los pesos nunca entran en la imagen ni en Git.
+Antes de arrancar, comprueba que estén los pesos de `apps/api/models.json`:
 
-Para abrirla desde otro equipo de la red, usa `http://<ip-de-la-estación>:8000` y permite el puerto 8000 en el firewall de Windows.
+```powershell
+$runs = (Get-Content models.json | ConvertFrom-Json).PSObject.Properties.Value
+foreach ($r in $runs) { "{0}  {1}" -f $r, (Test-Path "..\..\artifacts\runs\$r\weights.pt") }
+```
 
-## Ejecutar en un equipo sin GPU (por ejemplo, el Mac)
+El servidor escucha solo en la propia estación. Desde el Mac se abre con un túnel SSH y luego <http://localhost:8100>:
 
-La imagen también funciona con PyTorch para CPU, sin depender de la estación. En un Mac con Apple Silicon, cada modelo tarda entre 0,25 y 1,9 s por imagen en CPU y, como corren en paralelo, la página responde en unos 2 s. Docker no usa la GPU de Apple.
+```bash
+ssh -N -L 8100:127.0.0.1:8000 -o 'User="materia integradora"' <ip-de-la-estación>
+```
+
+La línea de estado de la página indica el dispositivo (`cuda`) y si falta algún modelo. Arrancar tarda alrededor de un minuto: la API comprueba la huella de cada peso, carga los modelos y hace una pasada de calentamiento.
+
+## Ejecutar con Docker
+
+Es opcional y sirve para un equipo que no sea la estación. La imagen usa PyTorch para CPU y los pesos se montan desde fuera. En un Mac con Apple Silicon, cada modelo tarda entre 0,25 y 1,9 s por imagen en CPU y, como corren en paralelo, la página responde en unos 2 s. Docker no usa la GPU de Apple.
 
 ### 1. Copiar los pesos una sola vez
 
-Solo se necesitan los diez `weights.pt` de `apps/api/models.json` (unos 1,8 GB), no todas las corridas. Si ya copiaste los cuatro originales, el mismo comando copia los seis nuevos. Van en la misma ruta que en la estación: `artifacts/runs/<run-id>/weights.pt`, dentro del clon. `artifacts/` está en `.gitignore`, así que nunca entran en Git. Desde la raíz del clon, cambia `<ip-de-la-estación>` y ejecuta:
+Solo se necesitan los `weights.pt` de `apps/api/models.json`, no todas las corridas. Van en la misma ruta que en la estación: `artifacts/runs/<run-id>/weights.pt`, dentro del clon. `artifacts/` está en `.gitignore`, así que nunca entran en Git. Desde la raíz del clon, cambia `<ip-de-la-estación>` y ejecuta:
 
 ```bash
 for r in $(python3 -c "import json;print(' '.join(json.load(open('apps/api/models.json')).values()))"); do mkdir -p artifacts/runs/$r; scp -o 'User="materia integradora"' "<ip-de-la-estación>:materia-integradora/artifacts/runs/$r/weights.pt" artifacts/runs/$r/; done

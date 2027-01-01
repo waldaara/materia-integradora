@@ -24,6 +24,7 @@
         <a href="#inspeccion" data-route="inspeccion">Inspección</a>
         <a href="#resultados" data-route="resultados">Resultados</a>
         <a href="#analisis" data-route="analisis">Análisis</a>
+        <a href="#mejoras" data-route="mejoras">Mejoras</a>
         <a href="#metodo" data-route="metodo">Método</a>
       </nav>
       <div class="status" id="status" title="">
@@ -204,10 +205,46 @@
       </div>
     </section>
 
+    <!-- Mejoras -->
+    <section class="page" data-page="mejoras" hidden>
+      <div class="page-head">
+        <p class="eyebrow">04 / mejoras</p>
+        <h1>Qué mejoró, y qué no.</h1>
+        <p class="lede">Cuatro experimentos posteriores con las mismas particiones y tres semillas cada uno: más resolución y aumento de datos (E9), menos normales (E2), reflexión horizontal (E5) y pares sintéticos (E4). Solo E9 movió la localización.</p>
+      </div>
+
+      <div class="kpis" id="gain-kpis"></div>
+
+      <figure class="panel chart-panel">
+        <figcaption><div><h2>Resolución y aumento de datos (E9)</h2><p>De la línea base a la variante, como media de tres semillas en TEST. A la derecha, la diferencia pareada por semilla con su intervalo t del 95 %; el rombo relleno indica que el intervalo excluye el cero.</p></div>
+          <div class="seg small" data-control="trainingMetric"><button data-value="au_pro" class="on">AU-PRO</button><button data-value="pixel_ap">P-AP</button><button data-value="dice_fixed">Dice</button><button data-value="f1">F1</button><button data-value="image_auroc">I-AUROC</button></div>
+        </figcaption>
+        <div id="training" class="chart"></div>
+        <p class="note">Las variantes se eligieron en VAL después de haber visto TEST en E1 y E8, así que es una comparación posterior y no una confirmación. La resolución, el aumento y, en U-Net y UPerNet, el lote cambian a la vez: se evalúa la receta completa. El ajuste tarda entre cinco y nueve veces más.</p>
+      </figure>
+
+      <div class="grid-2">
+        <figure class="panel chart-panel">
+          <figcaption><div><h2>Menos normales (E2)</h2><p>Subconjuntos anidados de las 85 normales de TRAIN. Media de tres semillas en TEST e intervalo t del 95 %, recortado al borde de la escala.</p></div>
+            <div class="seg small" data-control="scarcityMetric"><button data-value="image_auroc" class="on">I-AUROC</button><button data-value="au_pro">AU-PRO</button></div>
+          </figcaption>
+          <div id="scarcity" class="chart"></div>
+          <p class="note" id="scarcity-note"></p>
+        </figure>
+        <figure class="panel chart-panel">
+          <figcaption><div><h2>Reflexión y pares sintéticos (E5 · E4)</h2><p>Diferencia pareada por semilla frente a la misma arquitectura sin el cambio, con intervalo t del 95 %.</p></div>
+            <div class="seg small" data-control="deltaMetric"><button data-value="au_pro" class="on">AU-PRO</button><button data-value="pixel_ap">P-AP</button><button data-value="image_auroc">I-AUROC</button><button data-value="f1">F1</button></div>
+          </figcaption>
+          <div id="deltas" class="chart"></div>
+          <p class="note">H2 no se apoya: el criterio pedía un intervalo positivo del AU-PRO de DRAEM con los pares del proyecto, y su diferencia fue negativa en las tres semillas. Los pares usan tapas base sintéticas, así que su efecto no se separa del de las bases.</p>
+        </figure>
+      </div>
+    </section>
+
     <!-- Método -->
     <section class="page" data-page="metodo" hidden>
       <div class="page-head">
-        <p class="eyebrow">04 / método</p>
+        <p class="eyebrow">05 / método</p>
         <h1>Cómo se midió todo esto.</h1>
         <p class="lede">Los datos, el protocolo y cómo leer cada número y cada mapa de esta página.</p>
       </div>
@@ -224,7 +261,7 @@
           </table></div>
           <p>Tapas de hojalata fotografiadas en línea, con máscaras binarias de defecto. Se conservó la partición de origen y ningún identificador de captura se repite entre particiones. Los no supervisados solo vieron las 85 normales de TRAIN; los supervisados vieron además las 563 defectuosas con sus máscaras.</p>
           <h2>Protocolo</h2>
-          <p>Una configuración por modelo, tres semillas (17, 29 y 43). El umbral de imagen maximiza F1 en VAL; una puntuación mayor o igual al umbral es defecto. Corridas, pesos y umbrales se congelaron antes de evaluar el TEST real. La demo usa la semilla 17 de cada modelo.</p>
+          <p>Una configuración por modelo, tres semillas (17, 29 y 43). El umbral de imagen maximiza F1 en VAL; una puntuación mayor o igual al umbral es defecto. Corridas, pesos y umbrales se congelaron antes de evaluar el TEST real. La demo usa la semilla 17 de cada modelo. Las variantes de E9 se eligieron en VAL después de haber visto TEST, por lo que necesitan una captura nueva para confirmarse.</p>
           <h2>Métricas</h2>
           <dl class="defs">
             <dt>I-AUROC</dt><dd>Probabilidad de que una defectuosa puntúe más alto que una normal. No depende del umbral. Con 12 normales, invertir un par cambia el valor en 1/900.</dd>

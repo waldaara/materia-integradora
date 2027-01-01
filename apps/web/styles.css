@@ -565,3 +565,26 @@ dialog[open] { animation: pop 0.25s var(--ease) both; }
 .drop img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
 .file-meta { min-width: 0; }
 .file-meta span { min-width: 0; flex: 1; }
+
+/* ---------- Gráficas de mejoras ---------- */
+
+.chart .link { stroke: var(--line-2); stroke-width: 2; }
+.chart .from { fill: var(--surface); stroke: var(--muted); stroke-width: 1.3; }
+.chart .to { fill: var(--ink); }
+.chart .divider { stroke: var(--line-2); stroke-width: 1; stroke-dasharray: 2 4; }
+.chart .series { transition: opacity 0.2s; cursor: default; }
+.chart .series.dim { opacity: 0.12; }
+.chart .series .line { fill: none; stroke-width: 1.6; }
+.chart .series .whisker { stroke-width: 1; opacity: 0.55; }
+.chart .series .node { stroke: #000; stroke-width: 1.5; }
+.chart .s0 .line, .chart .s0 .whisker { stroke: var(--ink); } .chart .s0 .node { fill: var(--ink); }
+.chart .s1 .line, .chart .s1 .whisker { stroke: var(--ink-2); stroke-dasharray: 6 3; } .chart .s1 .whisker { stroke-dasharray: none; } .chart .s1 .node { fill: var(--ink-2); }
+.chart .s2 .line, .chart .s2 .whisker { stroke: var(--muted); stroke-dasharray: 2 3; } .chart .s2 .whisker { stroke-dasharray: none; } .chart .s2 .node { fill: var(--muted); }
+.chart .s3 .line, .chart .s3 .whisker { stroke: var(--faint); stroke-dasharray: 8 3 2 3; } .chart .s3 .whisker { stroke-dasharray: none; } .chart .s3 .node { fill: var(--faint); }
+.chart .series:hover .pt-label { fill: var(--ink); }
+/* Cinco secciones no caben en un teléfono: la navegación se desplaza en horizontal. */
+@media (max-width: 720px) {
+  .nav { overflow-x: auto; scrollbar-width: none; gap: 14px; margin-right: -16px; padding-right: 16px; mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav a { white-space: nowrap; font-size: 13px; }
+}
