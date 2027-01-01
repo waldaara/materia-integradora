@@ -17,6 +17,7 @@ const state = {
   prob: 0.5,
   frac: 0.02,
   family: "all",
+  set: "all",
   order: "family",
   scatterY: "au_pro",
   metric: "au_pro",
@@ -120,9 +121,10 @@ $$(".seg[data-control]").forEach((group) => {
 });
 
 function refresh(control) {
-  if (["layer", "family", "order"].includes(control)) {
+  if (["layer", "family", "order", "set"].includes(control)) {
     syncLayerControls();
-    renderCards();
+    if (state.result) renderCards();
+    else placeholders();
     if (state.viewer) renderViewer();
   }
   if (control === "trainingMetric") drawTraining();
@@ -281,22 +283,52 @@ function skeleton() {
 /* Antes de analizar: una tarjeta vacía por modelo, para que se vea qué va a pasar. */
 function placeholders() {
   if (state.result) return;
-  const grid = document.createElement("div");
-  grid.className = "cards";
-  const names = state.summary ? modelOrder() : state.models.map((m) => m.name);
-  for (const name of names) {
-    const m = state.byName[name];
-    const auPro = summaryOf(name).au_pro?.mean;
+  const items = inspectorOrder(state.models.map((m) => ({ ...m, metrics: { au_pro: summaryOf(m.name).au_pro?.mean ?? m.metrics?.au_pro } })));
+  $("#cards").replaceChildren(grouped(items, (m) => {
     const card = document.createElement("article");
-    card.className = "card ghost";
+    card.className = `card ghost ${m.variant ? "variant" : ""}`;
     card.innerHTML = `
-      <header><div><h3>${esc(m.label)}</h3><span class="fam-label">${family(name)}</span></div>
+      <header><div><h3>${esc(m.label)}${m.variant ? `<span class="e9">E9</span>` : ""}</h3><span class="fam-label">${family(m.name)}</span></div>
         <span class="pill">${m.ready ? "En espera" : "No cargado"}</span></header>
       <div class="frame"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="30"/><circle cx="50" cy="50" r="20"/><circle cx="50" cy="50" r="10"/></svg></div>
-      <div class="card-foot"><span>AU-PRO ${fmt(auPro)}</span><span>${m.crop ? `${m.resize}→${m.crop}` : m.resize} px</span></div>`;
-    grid.append(card);
+      <div class="card-foot"><span>AU-PRO ${fmt(m.metrics.au_pro)}</span><span>${m.crop ? `${m.resize}→${m.crop}` : m.resize} px</span></div>`;
+    return card;
+  }));
+}
+
+/* Filtra por familia y versión, y ordena: por familia, las líneas base van antes que las variantes. */
+function inspectorOrder(items) {
+  let out = items.slice();
+  if (state.family === "sup") out = out.filter((r) => r.supervised);
+  if (state.family === "unsup") out = out.filter((r) => !r.supervised);
+  if (state.set === "base") out = out.filter((r) => !r.variant);
+  if (state.set === "e9") out = out.filter((r) => r.variant);
+  const metric = (r) => r.metrics?.au_pro ?? -1;
+  if (state.order === "margin") out.sort((a, b) => (b.margin ?? -99) - (a.margin ?? -99));
+  if (state.order === "locate") out.sort((a, b) => metric(b) - metric(a));
+  if (state.order === "family") out.sort((a, b) => a.variant - b.variant || b.supervised - a.supervised || metric(b) - metric(a));
+  return out;
+}
+
+/* Rejilla de tarjetas; ordenadas por familia y con ambas versiones, cada grupo lleva su encabezado. */
+function grouped(items, make) {
+  const grid = document.createElement("div");
+  grid.className = "cards";
+  const split = state.order === "family" && items.some((i) => i.variant) && items.some((i) => !i.variant);
+  let last = null;
+  for (const item of items) {
+    if (split && item.variant !== last) {
+      last = item.variant;
+      const head = document.createElement("div");
+      head.className = "cards-head";
+      head.innerHTML = item.variant
+        ? `<h3>Variantes E9</h3><p>Más resolución y aumento de datos. Se eligieron en VAL después de ver TEST, así que están sin confirmar.</p>`
+        : `<h3>Líneas base</h3><p>Congeladas antes de abrir TEST. Son la referencia del estudio y del veredicto conjunto.</p>`;
+      grid.append(head);
+    }
+    grid.append(make(item));
   }
-  $("#cards").replaceChildren(grid);
+  return grid;
 }
 
 /* Decodifica la imagen y el mapa en 8 bits para recolorearlos sin volver a llamar a la API. */
@@ -399,19 +431,14 @@ function paint(canvas, item, layer) {
 
 function visibleResults() {
   if (!state.result) return [];
-  let items = state.result.results.slice();
-  if (state.family === "sup") items = items.filter((r) => r.supervised);
-  if (state.family === "unsup") items = items.filter((r) => !r.supervised);
-  const metric = (r) => r.metrics?.au_pro ?? -1;
-  if (state.order === "margin") items.sort((a, b) => (b.margin ?? -99) - (a.margin ?? -99));
-  if (state.order === "locate") items.sort((a, b) => metric(b) - metric(a));
-  if (state.order === "family") items.sort((a, b) => b.supervised - a.supervised || metric(b) - metric(a));
-  return items;
+  return inspectorOrder(state.result.results);
 }
 
 function renderVerdict() {
   const items = state.result.results;
-  const ok = items.filter((r) => !r.error);
+  const valid = items.filter((r) => !r.error);
+  // El veredicto conjunto cuenta las líneas base; las variantes de E9 se resumen aparte.
+  const ok = valid.filter((r) => !r.variant);
   const flagged = ok.filter((r) => r.defective);
   const count = (sup) => {
     const members = ok.filter((r) => r.supervised === sup);
@@ -419,18 +446,20 @@ function renderVerdict() {
   };
   const [supBad, supAll] = count(true);
   const [unsBad, unsAll] = count(false);
+  const variants = valid.filter((r) => r.variant);
+  const varBad = variants.filter((r) => r.defective).length;
   const share = ok.length ? flagged.length / ok.length : 0;
   const tone = share > 0.5 ? "bad" : share < 0.5 ? "good" : "split";
   const title = { bad: "Probablemente defectuosa", good: "Probablemente normal", split: "Sin consenso" }[tone];
   const limit = 3;
-  const rows = ok
+  const rows = valid
     .slice()
     .sort((a, b) => b.margin - a.margin)
     .map((r) => {
       const v = Math.max(-limit, Math.min(limit, r.margin));
       const w = (Math.abs(v) / limit) * 50;
       return `<div class="mrow" data-name="${esc(r.name)}" tabindex="0">
-        <span class="mname">${esc(r.label)}<i class="fam ${r.supervised ? "s" : "u"}">${r.supervised ? "S" : "NS"}</i></span>
+        <span class="mname">${esc(r.label)}<i class="fam ${r.supervised ? "s" : "u"}">${r.supervised ? "S" : "NS"}</i>${r.variant ? `<i class="fam e">E9</i>` : ""}</span>
         <span class="mtrack"><span class="mbar ${r.defective ? "bad" : ""}" style="left:${v >= 0 ? 50 : 50 - w}%;width:${Math.max(w, 0.6)}%"></span></span>
         <span class="mval">${signed(r.margin)}</span>
       </div>`;
@@ -443,13 +472,17 @@ function renderVerdict() {
       <p class="eyebrow">Veredicto conjunto</p>
       <div class="v-count"><b>${flagged.length}</b><span>/ ${ok.length}</span></div>
       <h2>${title}</h2>
-      <p class="v-sub">modelos la marcan como defectuosa</p>
+      <p class="v-sub">líneas base la marcan como defectuosa</p>
       <div class="v-split">
         <div><span class="label">Supervisados</span><b>${supBad}/${supAll}</b><div class="ticks">${ticks(supBad, supAll)}</div></div>
         <div><span class="label">No supervisados</span><b>${unsBad}/${unsAll}</b><div class="ticks">${ticks(unsBad, unsAll)}</div></div>
-      </div>
+      </div>${
+        variants.length
+          ? `<div class="v-extra"><span class="label">Variantes E9, sin confirmar</span><b>${varBad}/${variants.length}</b><div class="ticks">${ticks(varBad, variants.length)}</div></div>`
+          : ""
+      }
       <p class="v-meta">${state.result.width} × ${state.result.height} px<br>servidor ${fmt(state.result.server_ms / 1000, 1)} s · total ${fmt(state.result.seconds, 1)} s${
-        items.length > ok.length ? ` · <span class="warn">${items.length - ok.length} con error</span>` : ""
+        items.length > valid.length ? ` · <span class="warn">${items.length - valid.length} con error</span>` : ""
       }</p>
     </div>
     <div class="v-chart">
@@ -469,19 +502,16 @@ const ticks = (bad, all) => Array.from({ length: all }, (_, i) => `<i class="${i
 
 function renderCards() {
   if (!state.result) return;
-  const grid = document.createElement("div");
-  grid.className = "cards";
-  for (const item of visibleResults()) grid.append(card(item));
-  $("#cards").replaceChildren(grid);
+  $("#cards").replaceChildren(grouped(visibleResults(), card));
 }
 
 function card(item) {
   const node = document.createElement("article");
-  node.className = `card ${item.error ? "failed" : item.defective ? "bad" : "good"}`;
+  node.className = `card ${item.error ? "failed" : item.defective ? "bad" : "good"} ${item.variant ? "variant" : ""}`;
   node.tabIndex = 0;
   const head = `
     <header>
-      <div><h3>${esc(item.label)}</h3><span class="fam-label">${family(item.name)}</span></div>
+      <div><h3>${esc(item.label)}${item.variant ? `<span class="e9">E9</span>` : ""}</h3><span class="fam-label">${family(item.name)}</span></div>
       ${item.error ? `<span class="pill warn">Error</span>` : `<span class="pill ${item.defective ? "bad" : ""}">${item.defective ? "Defectuosa" : "Normal"}</span>`}
     </header>`;
   if (item.error) {
@@ -543,8 +573,8 @@ function renderViewer() {
   const list = visibleResults().filter((r) => !r.error);
   const item = list.find((r) => r.name === state.viewer) ?? state.result?.results.find((r) => r.name === state.viewer);
   if (!item || item.error) return;
-  $("#viewer-title").textContent = item.label;
-  $("#viewer-family").textContent = `${family(item.name)} · semilla ${item.seed}`;
+  $("#viewer-title").textContent = item.variant ? `${item.label} · E9` : item.label;
+  $("#viewer-family").textContent = `${family(item.name)} · semilla ${item.seed}${item.variant ? " · variante sin confirmar" : ""}`;
   paint($("#viewer-base"), item, "image");
   const layer = state.layer === "image" ? "heat" : state.layer;
   const area = paint($("#viewer-layer"), item, layer);
@@ -557,9 +587,13 @@ function renderViewer() {
         ? `Máscara · ${fmt(100 * area, 1)} % del área · ${item.calibrated ? `p ≥ ${fmt(state.prob, 2)}` : `${fmt(100 * state.frac, 1)} % más alto`}`
         : "Sin máscara: el modelo declara la tapa normal";
   const m = summaryOf(item.name);
+  const base = summaryOf(baseOf(item.name));
+  // En una variante se compara con su línea base; en el resto, media y desviación.
   const metricRow = (key) => {
     const s = m[key];
-    return s ? `<tr><th>${METRICS[key].name}</th><td class="num">${fmt(s.mean)}</td><td class="num muted">± ${fmt(s.std)}</td></tr>` : "";
+    if (!s) return "";
+    if (item.variant) return `<tr><th>${METRICS[key].name}</th><td class="num muted">${fmt(base[key]?.mean)}</td><td class="num">${fmt(s.mean)}</td></tr>`;
+    return `<tr><th>${METRICS[key].name}</th><td class="num">${fmt(s.mean)}</td><td class="num muted">± ${fmt(s.std)}</td></tr>`;
   };
   $("#viewer-side").innerHTML = `
     <div class="v-verdict ${item.defective ? "bad" : ""}">
@@ -575,7 +609,7 @@ function renderViewer() {
     </dl>
     <p class="v-desc">${esc(item.description)}</p>
     <p class="label">En TEST · tres semillas</p>
-    <table class="data compact"><tbody>
+    <table class="data compact">${item.variant ? `<thead><tr><th></th><th class="num">Base</th><th class="num">E9</th></tr></thead>` : ""}<tbody>
       ${["image_auroc", "f1", "specificity", "pixel_ap", "au_pro", "dice"].map(metricRow).join("")}
     </tbody></table>`;
   const index = list.findIndex((r) => r.name === item.name);

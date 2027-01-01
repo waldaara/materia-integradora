@@ -55,6 +55,18 @@ MODELS = {
 }
 
 
+# Variantes de E9: misma arquitectura con otra resolución, lote o aumento. Se eligieron en VAL después de
+# haber visto TEST en E1 y E8, así que la página las muestra aparte y como no confirmadas.
+VARIANTS = {
+    "unet-r768-aug": ("unet", "U-Net", "768 px, lote 4 y aumento de datos."),
+    "upernet-r512-b4-aug": ("upernet", "UPerNet", "512 px, lote 4 y aumento de datos."),
+    "segformer-r512-aug": ("segformer", "SegFormer", "512 px y aumento de datos."),
+    "deeplabv3plus-r512-aug": ("deeplabv3plus", "DeepLabV3+", "512 px y aumento de datos."),
+    "dinomaly-r672": ("dinomaly", "Dinomaly", "672 px con recorte central de 588."),
+    "patchcore-r512": ("patchcore", "PatchCore", "512 px."),
+}
+
+
 class Segmenter(torch.nn.Module):
     """Mismo módulo que Segmenter en notebooks/shared/experiment.ipynb, solo para inferencia."""
 
@@ -109,6 +121,13 @@ def test_metrics(dataset_hash):
         with summary.open(encoding="utf-8") as stream:
             for row in csv.DictReader(stream):
                 found.setdefault(row["model"], {})[row["variable"]] = float(row["mean"])
+    # Las variantes de E9 se resumen en formato ancho, una fila por modelo y condición.
+    training = study / "training" / "summary.csv"
+    if training.is_file():
+        with training.open(encoding="utf-8") as stream:
+            for row in csv.DictReader(stream):
+                if row["condition"] in VARIANTS:
+                    found[row["condition"]] = {k[:-5]: float(v) for k, v in row.items() if k.endswith("_mean") and v}
     keys = ("image_auroc", "f1", "pixel_ap", "au_pro")
     return {model: {k: values.get(k) for k in keys} for model, values in found.items()}
 
@@ -116,7 +135,11 @@ def test_metrics(dataset_hash):
 class Detector:
     def __init__(self, name, run_id):
         self.name, self.run_id = name, run_id
-        self.label, _, self.supervised, self.description = MODELS[name]
+        self.variant = name in VARIANTS
+        self.base = VARIANTS[name][0] if self.variant else name
+        self.label, _, self.supervised, self.description = MODELS[self.base]
+        if self.variant:
+            self.label, self.description = VARIANTS[name][1], f"{self.description} Variante E9: {VARIANTS[name][2]}"
         run = RESULTS_DIR / "runs" / run_id
         record = json.loads((run / "record.json").read_text(encoding="utf-8"))
         self.cfg, self.seed = record["config"], record["seed"]
@@ -124,9 +147,9 @@ class Detector:
         self.threshold = json.loads((run / "threshold.json").read_text())["value"]
         self.expected_sha = record.get("weights_sha256")
         # Los segmentadores dan probabilidades por píxel; el resto, puntuaciones sin escala común.
-        self.calibrated = name in SEGMENTERS
+        self.calibrated = self.base in SEGMENTERS
         # Estos modelos puntúan con una probabilidad; PatchCore, EfficientAD y Dinomaly, con una distancia.
-        self.probability = name in SEGMENTERS or MODELS[name][1] in (Draem, Supersimplenet)
+        self.probability = self.base in SEGMENTERS or MODELS[self.base][1] in (Draem, Supersimplenet)
         self.metrics = None
         self.model = self.transform = None
         self.error = None
@@ -146,7 +169,7 @@ class Detector:
 
     def info(self):
         return dict(
-            name=self.name, label=self.label, run_id=self.run_id, seed=self.seed,
+            name=self.name, base=self.base, variant=self.variant, label=self.label, run_id=self.run_id, seed=self.seed,
             supervised=self.supervised, description=self.description, threshold=self.threshold,
             resize=self.cfg["resize"], crop=self.cfg["crop"], calibrated=self.calibrated,
             metrics=self.metrics, ready=self.model is not None, error=self.error,

@@ -926,7 +926,7 @@ Para examinar si la resolución de entrada limita la localización de PatchCore 
 
 \section{Diseño funcional de la plataforma de inspección}
 
-La aplicación recibe una imagen mediante una interfaz web en JavaScript. El servicio FastAPI carga la configuración, los pesos y el umbral de la semilla 17 de cada modelo. La vista del usuario muestra la decisión y el mapa individuales junto a las métricas agregadas del estudio. Estas últimas resumen tres corridas. La demostración corresponde a una sola corrida por modelo.
+La aplicación recibe una imagen mediante una interfaz web en JavaScript. El servicio FastAPI carga la configuración, los pesos y el umbral de la semilla 17 de los diez modelos y de las seis variantes de E9, que la interfaz presenta aparte y como no confirmadas. La vista del usuario muestra la decisión y el mapa individuales junto a las métricas agregadas del estudio. Estas últimas resumen tres corridas. La demostración corresponde a una sola corrida por modelo.
 
 Si se detecta un defecto, los cuatro segmentadores muestran los píxeles con probabilidad de al menos 0,5. En los mapas de anomalía se destaca la fracción superior del 2\,\% en imágenes clasificadas como defectuosas. Esta convención gráfica no equivale a un contorno calibrado y no interviene en las métricas por píxel. La votación de la interfaz no se evaluó como clasificador adicional.
 
@@ -1312,7 +1312,7 @@ A partir de los resultados y de las limitaciones descritas en la sección \ref{s
 \begin{itemize}[leftmargin=2cm]
   \item \textbf{Confirmar con una captura nueva.} Reservar una sesión completa, con más tapas normales e identificadores de pieza, y evaluar en ella las variantes de E9 sin volver a ajustarlas. Estas se diseñaron después de observar TEST.
   \item \textbf{Elegir el punto de operación con la empresa.} Fijar el umbral según el costo de dejar pasar un defecto y el de rechazar una tapa buena. U-Net con mayor resolución redujo los falsos positivos de 13 a 4, pero sumó 6 falsos negativos.
-  \item \textbf{Priorizar SegFormer y UPerNet a 512 píxeles como candidatos.} Acumularon un error en 261 decisiones y dos errores en 261, respectivamente. Conviene incorporarlos a la plataforma, que hoy usa las líneas base, una vez confirmados.
+  \item \textbf{Priorizar SegFormer y UPerNet a 512 píxeles como candidatos.} Acumularon un error en 261 decisiones y dos errores en 261, respectivamente. La plataforma ya los muestra entre las variantes de E9, separados de las líneas base; conviene adoptarlos como referencia una vez confirmados.
   \item \textbf{Invertir en anotación real.} Anotar con doble revisión independiente y medir el acuerdo permitiría saber qué parte del error de contorno proviene de las máscaras de referencia.
   \item \textbf{Replantear la síntesis antes de ampliarla.} Comparar bases reales y sintéticas por separado, variar la proporción de pares y probar su aporte cuando haya pocas defectuosas reales. Usar más semillas en DRAEM, cuya variación limitó el contraste.
   \item \textbf{Evaluar la plataforma con inspectores.} Medir el tiempo de revisión, los aciertos y la utilidad del mapa en condiciones de trabajo antes de considerar su uso en línea.

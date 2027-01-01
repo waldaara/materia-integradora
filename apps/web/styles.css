@@ -566,6 +566,17 @@ dialog[open] { animation: pop 0.25s var(--ease) both; }
 .file-meta { min-width: 0; }
 .file-meta span { min-width: 0; flex: 1; }
 
+/* ---------- Variantes de E9 ---------- */
+
+.e9 { margin-left: 8px; font: 400 10.5px var(--mono); color: var(--muted); letter-spacing: 0; padding: 1px 5px; border-radius: 4px; background: var(--surface-3); vertical-align: 2px; }
+.cards-head { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; padding: 20px 4px 4px; }
+.cards-head:first-child { padding-top: 0; }
+.cards-head h3 { font-size: 15px; letter-spacing: -0.02em; }
+.cards-head p { color: var(--faint); font-size: 13px; line-height: 1.5; margin: 0; }
+.v-extra { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.v-extra b { display: block; font: 400 14px var(--mono); margin: 2px 0 8px; }
+.fam.e { color: var(--muted); }
+
 /* ---------- Gráficas de mejoras ---------- */
 
 .chart .link { stroke: var(--line-2); stroke-width: 2; }
@@ -587,4 +598,5 @@ dialog[open] { animation: pop 0.25s var(--ease) both; }
   .nav { overflow-x: auto; scrollbar-width: none; gap: 14px; margin-right: -16px; padding-right: 16px; mask-image: linear-gradient(90deg, #000 85%, transparent); }
   .nav::-webkit-scrollbar { display: none; }
   .nav a { white-space: nowrap; font-size: 13px; }
+  .cards-head p { flex-basis: 100%; }
 }

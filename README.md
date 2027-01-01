@@ -27,13 +27,13 @@ El estudio compara PatchCore, EfficientAD-S, DRAEM y Dinomaly para detectar y lo
 | `docs/reports/` | Informes en español seleccionados para compartir |
 | `docs/thesis/` | Tesis en LaTeX, lista para comprimir y subir a Overleaf |
 | `docs/paper/` | Paper IEEE en LaTeX, lista para comprimir y subir a Overleaf |
-| `apps/api/` | API de la demo: carga los diez modelos y ejecuta la inferencia |
+| `apps/api/` | API de la demo: carga los diez modelos y las seis variantes de E9 y ejecuta la inferencia |
 | `apps/web/` | Página de la demo: inspección de una imagen, resultados, análisis y mejoras del estudio |
 
 Los cuadernos crean los directorios de trabajo cuando los necesitan. Los datos privados, las credenciales y las salidas voluminosas quedan fuera de Git.
 
 ## Demo web
 
-La [demo](docs/guides/demo.md) sube una foto de una tapa y muestra, para cada uno de los diez modelos (cinco no supervisados y cinco supervisados), si es defectuosa y dónde está la anomalía. También presenta los resultados de TEST, los análisis de solapamiento, contrastes pareados, fechas de captura y ventanas de PatchCore, y los experimentos posteriores E2, E4, E5 y E9. Se ejecuta en la estación con GPU, donde están los pesos, y se abre desde otro equipo con un túnel SSH.
+La [demo](docs/guides/demo.md) sube una foto de una tapa y muestra, para cada uno de los diez modelos (cinco no supervisados y cinco supervisados), si es defectuosa y dónde está la anomalía. Aparte muestra las seis variantes de E9, marcadas como no confirmadas. También presenta los resultados de TEST, los análisis de solapamiento, contrastes pareados, fechas de captura y ventanas de PatchCore, y los experimentos posteriores E2, E4, E5 y E9. Se ejecuta en la estación con GPU, donde están los pesos, y se abre desde otro equipo con un túnel SSH.
 
 Los [resultados compartidos](results/README.md) reúnen el registro de cada corrida y las métricas finales que se pueden consultar desde GitHub.

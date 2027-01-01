@@ -8,5 +8,11 @@
   "unet": "20261208T182838Z-584174a0",
   "deeplabv3plus": "20261208T184457Z-a8b1b218",
   "segformer": "20261208T190502Z-c2cd516e",
-  "upernet": "20261208T193545Z-bfdd9187"
+  "upernet": "20261208T193545Z-bfdd9187",
+  "unet-r768-aug": "20261229T044329Z-7c388a2d",
+  "upernet-r512-b4-aug": "20261229T135830Z-a43d2ebe",
+  "segformer-r512-aug": "20261229T055507Z-1a12ba75",
+  "deeplabv3plus-r512-aug": "20261229T082027Z-36370c70",
+  "dinomaly-r672": "20261229T021754Z-49d4bb18",
+  "patchcore-r512": "20261228T181112Z-a895e986"
 }
