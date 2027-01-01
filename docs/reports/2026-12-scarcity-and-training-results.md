@@ -1,12 +1,12 @@
 # Escasez, aumento, mejoras de entrenamiento y sintéticas (E2, E5, E9 y E4)
 
-Resultados del 31 de diciembre de 2026 sobre la versión 4 del conjunto, con las particiones originales de 648, 113 y 87 imágenes. Las líneas base son las corridas congeladas de E1 y E8 descritas en el [informe de diciembre](2026-12-baseline-results.md). Los planes, las métricas por corrida y las diferencias pareadas están en [`scarcity`](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/scarcity), [`augmentation`](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/augmentation) y [`training`](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/training).
+Resultados al 1 de enero de 2027 sobre la versión 4 del conjunto, con las particiones originales de 648, 113 y 87 imágenes. Las líneas base son las corridas congeladas de E1 y E8 descritas en el [informe de diciembre](2026-12-baseline-results.md). Los planes, las métricas por corrida y las diferencias pareadas están en [`scarcity`](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/scarcity), [`augmentation`](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/augmentation) y [`training`](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/training).
 
 Salvo indicación contraria, cada valor es la media ± desviación estándar de tres semillas en TEST. Los corchetes contienen el intervalo t del 95 % de la diferencia pareada por semilla. Con tres semillas esos intervalos son anchos, describen la variación entre entrenamientos y no la incertidumbre de muestreo de las tapas. No se corrigieron por comparaciones múltiples.
 
 ## 1. Procedimiento
 
-1. Las 73 corridas nuevas (36 de E2, 12 de E5 y 25 de E9) terminaron en estado PASS. Un intento adicional de UPerNet con lote 8 casi llenó la memoria de la GPU y se detuvo tras más de cinco horas sin terminar. Se sustituyó por la variante con lote 4.
+1. Las 73 corridas nuevas (36 de E2, 12 de E5 y 25 de E9) terminaron en estado PASS. Un intento adicional de UPerNet con lote 8 casi llenó la memoria de la GPU y se detuvo tras más de cinco horas sin terminar. Se sustituyó por la variante con lote 4. Las 12 corridas de E4 también terminaron en estado PASS.
 2. Las variantes de E9 se eligieron en VAL. La selección está en la [guía de experimentos](../guides/experiments.md#selección-de-las-variantes-de-entrenamiento-e9).
 3. Antes de medir cada bloque se congelaron las huellas de pesos, registros y umbrales. TEST se evaluó una vez por corrida.
 4. **TEST ya se había observado en E1 y E8.** E9 se diseñó después, de modo que es una comparación posterior y no una confirmación independiente.
@@ -88,6 +88,27 @@ Las seis corridas añaden los 360 pares sintéticos revisados a las 648 imágene
 
 La primera ejecución de la evaluación se detuvo antes de procesar TEST, porque la ruta de salida superaba el límite de Windows. Se acortó el nombre de la carpeta y se conservó el plan congelado.
 
-## 6. Pendiente
+## 6. E4: pares sintéticos en DRAEM e hipótesis H2
 
-Las seis corridas de DRAEM con pares sintéticos resolverán H2. Los seis modelos mejorados en E9 necesitan una captura nueva para una confirmación independiente.
+DRAEM-Proyecto sustituye la síntesis interna por los 360 pares. La variante mixta reparte las anomalías entre ambas fuentes. Las dos conservan las semillas 17, 43 y 61, los 59 500 pasos y la proporción de anomalías de DRAEM-Ref. El plan, las métricas y las diferencias están en [`synthetic`](../../results/studies/b69ff276d5771cb182e7a048a30fc6034ade77a58f86bdbb2d731729b32605be/synthetic/f7c0468b9873).
+
+| Variante | Métrica | DRAEM-Ref (E1) | Con pares | Diferencia |
+| --- | --- | ---: | ---: | ---: |
+| DRAEM-Proyecto | I-AUROC | 0,959 ± 0,027 | 0,921 ± 0,078 | −0,038 [−0,191; +0,114] |
+| | P-AP | 0,032 ± 0,014 | 0,022 ± 0,006 | −0,010 [−0,053; +0,032] |
+| | AU-PRO | 0,356 ± 0,137 | 0,229 ± 0,028 | −0,126 [−0,459; +0,206] |
+| | F1 | 0,938 ± 0,016 | 0,939 ± 0,015 | +0,002 [−0,007; +0,011] |
+| DRAEM mixta | I-AUROC | 0,959 ± 0,027 | 0,857 ± 0,202 | −0,101 [−0,670; +0,467] |
+| | P-AP | 0,032 ± 0,014 | 0,100 ± 0,114 | +0,068 [−0,247; +0,383] |
+| | AU-PRO | 0,356 ± 0,137 | 0,350 ± 0,077 | −0,006 [−0,364; +0,353] |
+| | F1 | 0,938 ± 0,016 | 0,936 ± 0,017 | −0,002 [−0,010; +0,006] |
+
+- **H2 no se apoya.** El criterio exigía un intervalo positivo para el AU-PRO de DRAEM-Proyecto menos DRAEM-Ref. La diferencia fue negativa en las tres semillas (−0,048, −0,281 y −0,050) y su intervalo incluye el cero. No hay evidencia de mejora y tampoco se demuestra un deterioro.
+- **La variante mixta es inestable.** Con la semilla 43 el I-AUROC bajó a 0,624. Con la 17 la P-AP subió a 0,231. Una sola semilla habría llevado a conclusiones opuestas.
+- **El umbral sigue siendo poco útil.** DRAEM-Proyecto acumula 28 falsos positivos de 36 y la mixta 30, frente a 30 de DRAEM-Ref. Cada variante suma un falso negativo.
+- **El contraste tiene poca potencia.** Con tres semillas y la variación de DRAEM-Ref, solo se habrían detectado diferencias grandes.
+- **El efecto de las tapas base no se puede separar.** Los 360 pares usan bases sintéticas, así que el resultado describe el conjunto completo.
+
+## 7. Pendiente
+
+Los seis modelos mejorados en E9 necesitan una captura nueva para una confirmación independiente.

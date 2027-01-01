@@ -1,0 +1,17 @@
+{
+  "20261231T221759Z-3f2204db": {
+    "record.json": "aec852f9eddb19a3875ebdbabb9e1a801d9b1cbab74cc504a5df55c23b68a60b",
+    "threshold.json": "621b001a6dd871320abcd0fb67df864b20d151a54463d134772712c436aacb44",
+    "weights.pt": "d3ba673f0e7059669914a7d645405e36b47cf67ac91cb855267a8e10bad02389"
+  },
+  "20270101T031826Z-2cf84824": {
+    "record.json": "675a2931d50b211ce27f2bd3f5ed75a245f453fcb30238dafd0896fae85cd7a2",
+    "threshold.json": "8f7ae84ff6787e4cd5b867f3148c1fc3208634df25bfed212f37207a81bf58e6",
+    "weights.pt": "b1220d7e20e3ca4de392608538a91cf41c043aee2458b019c3c4ccefcd6fd099"
+  },
+  "20270101T081712Z-7467e0c5": {
+    "record.json": "8861e815dc18bba948b223e12f0c1551d4e7a5f5a36a9551febce2c3d12c6d0b",
+    "threshold.json": "627badf5a7490958f22f59eb3b0b73e08383d243e721cccea6c6c3819c048f22",
+    "weights.pt": "1adb8bc6914e8f19b8e0ea92f02ff7608bfbc731667b63c782d454d457457e75"
+  }
+}

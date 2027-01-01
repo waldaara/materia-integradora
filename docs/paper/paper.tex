@@ -42,7 +42,7 @@ plsuarez@espol.edu.ec}
 \maketitle
 
 \begin{abstract}
-Visual inspection of tinplate lids requires deciding whether a part is defective and showing the region that justifies its rejection. This work measures the gap between these two tasks on an industrial dataset of 848 photographs with pixel-level masks, whose training, validation, and test partitions were kept as delivered. Four anomaly detectors trained on normal parts only, PatchCore, EfficientAD-S, DRAEM, and Dinomaly, were compared with six additional configurations: SuperSimpleNet in its unsupervised and supervised regimes, and the U-Net, SegFormer, DeepLabV3+, and UPerNet segmentation networks. Each configuration was trained with three seeds, its thresholds were set on validation data, and the thirty baseline runs were evaluated on the same 87 test images with a single evaluator. The four detectors reached an image-level area under the ROC curve between 0.959 and 0.997, yet their pixel-level average precision ranged only from 0.032 to 0.113. With training masks, pixel-level average precision rose to 0.511 and the area under the per-region overlap curve to 0.821, although the Dice coefficient at a fixed cutoff did not exceed 0.50. With as few as eight normal training images, the mean image-level area stayed at or above 0.92, and an analysis of variance found no significant interaction between architecture and data fraction. Higher input resolution, combined in the segmentation networks with data augmentation, raised the mean per-region overlap of six configurations without changing their architectures, up to 0.912, but it did not always improve the accept-or-reject decision. The results show that near-perfect classification can coexist with anomaly maps of limited use to an inspector.
+Visual inspection of tinplate lids requires deciding whether a part is defective and showing the region that justifies its rejection. This work measures the gap between these two tasks on 848 industrial photographs with pixel-level masks. Four anomaly detectors trained on normal parts only, PatchCore, EfficientAD-S, DRAEM, and Dinomaly, were compared with six additional configurations: SuperSimpleNet without and with supervision, and the U-Net, SegFormer, DeepLabV3+, and UPerNet segmentation networks. Each was trained with three seeds, calibrated on validation data, and evaluated on the same 87 test images. The four detectors reached an image-level area under the ROC curve between 0.959 and 0.997, yet their pixel-level average precision ranged only from 0.032 to 0.113. With training masks, pixel-level average precision rose to 0.511 and the area under the per-region overlap curve to 0.821, although the Dice coefficient at a fixed cutoff did not exceed 0.50. With as few as eight normal training images, the mean image-level area stayed at or above 0.92, and an analysis of variance found no significant interaction between architecture and data fraction. Higher input resolution, combined in the segmentation networks with data augmentation, raised the mean per-region overlap of six configurations without changing their architectures, up to 0.912, but it did not always improve the accept-or-reject decision. Training with 360 synthetic pairs did not improve the per-region overlap of DRAEM, U-Net, or SegFormer. The results show that near-perfect classification can coexist with anomaly maps of limited use to an inspector.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -61,6 +61,7 @@ This work studies that question on industrial tinplate lids. Its contributions a
 \item A quantification of the gap between detection and localization. Unsupervised detectors rank images almost perfectly, but the pixel-level average precision of their baselines does not exceed 0.12.
 \item A measurement of the effect of masks within a single family, SuperSimpleNet, and of the binary overlap reached by four supervised segmentation networks.
 \item A scarcity study with 10\% to 100\% of the normal images, and a measurement of how much resolution and augmentation improve localization with the same architectures.
+\item A paired test of 360 externally generated synthetic defects in DRAEM, U-Net, and SegFormer, with a negative result for localization.
 \item A negative diagnostic on tiled processing for PatchCore and an error analysis that shows how F1 can hide the rejection of good parts.
 \end{itemize}
 
@@ -107,6 +108,12 @@ All configurations used seeds 17, 29, and 43, except DRAEM, which replaced seed 
 \subsection{Scarcity and Training Variants}
 
 Three further blocks reused the same partitions, seeds, and evaluator. The scarcity block trained the four detectors with nested subsets of 10\%, 25\%, and 50\% of the normal TRAIN images (8, 21, and 42 images), keeping the number of steps of the gradient-based models. A two-way analysis of variance on I-AUROC tested whether the effect of the fraction depends on the architecture. The flip block added horizontal reflection to the four detectors. The training block changed the input and the recipe of six baselines while keeping their architectures, initial weights, and epochs. PatchCore was rebuilt at $512\times512$ and Dinomaly was trained on $588\times588$ crops. The segmentation networks used $512\times512$ inputs, or $768\times768$ for U-Net, with horizontal and vertical flips and brightness and contrast changes of up to 20\%. U-Net and UPerNet used batch size 4 because of memory. The variants of U-Net, SegFormer, PatchCore, and Dinomaly were chosen on VAL with seed 17; DeepLabV3+ and UPerNet inherited the common recipe.
+
+\subsection{External Synthetic Pairs}
+
+A last block measured the contribution of 360 synthetic image and mask pairs. Each pair transplants one to four defects, 828 in total, from defective TRAIN lids of the same capture session onto a defect-free base lid. Because TRAIN has only 85 normal images, the base lids are also synthetic, built by repairing and recombining TRAIN captures. VAL and TEST did not take part in the synthesis. Automatic checks covered mask validity, duplicates, and the identity of each image with its base outside the mask. The authors then reviewed every image manually, with cross-review, before training; no agreement index was computed.
+
+DRAEM kept its seeds, steps, and 50\% anomaly probability. In the \textit{external} variant every simulated anomaly is a synthetic pair whose reconstruction target is its base lid. In the \textit{mixed} variant half of the anomalies come from the pairs and half from the original simulation. The prior hypothesis was that the external variant improves the AU-PRO of DRAEM, and it was supported only if the 95\% interval of the paired difference was positive. U-Net and SegFormer added the pairs to the 648 real images, 35.7\% of the resulting set, with the 4\,050 updates of their baselines.
 
 \subsection{Calibration and Evaluation}
 
@@ -303,6 +310,31 @@ PatchCore, 512 & 0.053 / 0.105 & 0.194 / 0.362 & 0.169 [0.157, 0.181] \\
 
 With the cutoff fixed on VAL, the mean Dice of the four segmentation networks rose from between 0.461 and 0.483 to between 0.560 and 0.585. The comparison evaluates the whole recipe and does not separate resolution, augmentation, and batch size.
 
+\subsection{Contribution of Synthetic Pairs}
+
+Table~\ref{tab:synthetic} shows that the pairs did not raise AU-PRO in any model. In the external DRAEM variant the difference was negative for the three seeds ($-0.048$, $-0.281$, and $-0.050$), but its interval includes zero, so the hypothesis of an improvement is not supported and a deterioration is not demonstrated either. The mixed variant was unstable: I-AUROC fell to 0.624 with seed 43, while P-AP rose to 0.231 with seed 17. Both variants still rejected 28 and 30 of the 36 accumulated normal decisions, against 30 in the baseline.
+
+\begin{table}[!t]
+\renewcommand{\arraystretch}{1.2}
+\setlength{\tabcolsep}{3pt}
+\caption{Baselines and Variants With Synthetic Pairs on TEST}
+\label{tab:synthetic}
+\centering
+\begin{tabular}{l c c c}
+\hline
+Model & P-AP & AU-PRO & AU-PRO difference \\
+\hline
+DRAEM, external & 0.032 / 0.022 & 0.356 / 0.229 & $-$0.126 [$-$0.459, 0.206] \\
+DRAEM, mixed & 0.032 / 0.100 & 0.356 / 0.350 & $-$0.006 [$-$0.364, 0.353] \\
+U-Net & 0.482 / 0.518 & 0.821 / 0.822 & 0.001 [$-$0.093, 0.094] \\
+SegFormer & 0.511 / 0.526 & 0.798 / 0.800 & 0.002 [$-$0.067, 0.071] \\
+\hline
+\multicolumn{4}{l}{\footnotesize Baseline / variant, means over three seeds; 95\% paired intervals.}
+\end{tabular}
+\end{table}
+
+In the segmentation networks P-AP rose for every seed, but its interval excluded zero only in SegFormer, with a gain of 0.015 (from 0.010 to 0.020). U-Net went from 13 to 3 accumulated false positives and SegFormer from 4 to 8, without conclusive differences in F1. These changes are smaller than those obtained with higher resolution and real images only.
+
 \subsection{Scale Diagnostic for PatchCore}
 
 If resolution limited PatchCore's localization, processing the image in parts should improve it. With the three frozen weights, VAL was evaluated with the full view, at $256\times256$ as in training, and with four $256\times256$ tiles extracted from the image resized to $448\times448$, with a 64-pixel overlap per axis and averaging in the intersection. Tiles degraded all three metrics for all three seeds (Table~\ref{tab:windows}). P-AP fell by 41\% and AU-PRO by 21\%.
@@ -365,14 +397,16 @@ To compare specificities, per-image correctness was averaged across seeds and th
 
 \textit{Unsupervised localization requires a different diagnosis.} The degradation of PatchCore with tiles indicates that increasing resolution without rebuilding the model of normality does not help. Rebuilding it at a higher resolution improved the maps of PatchCore and Dinomaly, but their P-AP stayed below 0.15, far from the segmentation networks. Causes still to be isolated include mask alignment, the response at edges, and the normal variation of the surface.
 
+\textit{Plausible synthetic defects did not replace real ones.} The pairs passed a manual review, yet they did not improve localization. Visual plausibility does not guarantee usefulness in training \cite{tobin2017}. One possible explanation in the segmentation networks is that the transplanted defects come from the same 563 defective images they already use for training.
+
 \subsection{Threats to Validity}
 \label{sec:threats}
 
-The partition keeps the provider's split by source image, but the TEST dates also appear in TRAIN and independence by part cannot be verified. Results may be optimistic with respect to a new session. TEST contains only 12 normal images, which limits the precision of specificity and I-AUROC. The normal label was derived from the absence of annotation. Annotators cross-reviewed each other's work, covering approximately 400 defective and 100 normal images, but the images were not annotated twice independently, so no inter-annotator agreement is reported. The overlap and tiling analyses were performed after TEST had been observed and are descriptive. The training variants were chosen on VAL, but they were also designed after observing TEST, so their gains need confirmation on new captures. Comparisons across families change extractor, resolution, and budget at the same time, and describe complete configurations.
+The partition keeps the provider's split by source image, but the TEST dates also appear in TRAIN and independence by part cannot be verified. Results may be optimistic with respect to a new session. TEST contains only 12 normal images, which limits the precision of specificity and I-AUROC. The normal label was derived from the absence of annotation. Annotators cross-reviewed each other's work, covering approximately 400 defective and 100 normal images, but the images were not annotated twice independently, so no inter-annotator agreement is reported. The overlap and tiling analyses were performed after TEST had been observed and are descriptive. The training variants were chosen on VAL, but they were also designed after observing TEST, so their gains need confirmation on new captures. The synthetic study was also evaluated after observing TEST. Its base lids are synthetic, so the effect of the defects cannot be separated from that of the bases, and with three seeds and the variability of DRAEM only large differences were detectable. Comparisons across families change extractor, resolution, and budget at the same time, and describe complete configurations.
 
 \section{Conclusions}
 
-On tinplate lids, anomaly detectors trained on normal images only separate defective parts almost without error, but their maps match the annotated defects poorly: the best P-AP was 0.113. Training masks raised P-AP to 0.511 and AU-PRO to 0.821, with lightweight segmentation networks that train in minutes. Higher resolution and augmentation took the same networks to 0.664 and 0.912, with a Dice below 0.60. Detection remained high with as few as eight normal images, and the data do not support an interaction between architecture and scarcity. For an inspection platform, model selection should combine a pixel-level metric with specificity at the operating threshold. The next step is to measure, with the same seeds and budgets, whether external synthetic pairs improve these baselines, and to confirm the results on an independent capture session.
+On tinplate lids, anomaly detectors trained on normal images only separate defective parts almost without error, but their maps match the annotated defects poorly: the best P-AP was 0.113. Training masks raised P-AP to 0.511 and AU-PRO to 0.821, with lightweight segmentation networks that train in minutes. Higher resolution and augmentation took the same networks to 0.664 and 0.912, with a Dice below 0.60. Detection remained high with as few as eight normal images, and the data do not support an interaction between architecture and scarcity. The 360 synthetic pairs did not improve AU-PRO in DRAEM, U-Net, or SegFormer. For an inspection platform, model selection should combine a pixel-level metric with specificity at the operating threshold. The next step is to confirm the results on an independent capture session.
 
 \begin{thebibliography}{00}
 \bibitem{czimmermann2020} T. Czimmermann \textit{et al.}, ``Visual-based defect detection and classification approaches for industrial applications---A survey,'' \textit{Sensors}, vol. 20, no. 5, art. 1459, 2020, doi: 10.3390/s20051459.
@@ -405,6 +439,7 @@ On tinplate lids, anomaly detectors trained on normal images only separate defec
 \bibitem{kendall1938} M. G. Kendall, ``A new measure of rank correlation,'' \textit{Biometrika}, vol. 30, no. 1/2, pp. 81--93, 1938, doi: 10.1093/biomet/30.1-2.81.
 \bibitem{rolih2024} B. Rolih, D. Ameln, A. Vaidya, and S. Akcay, ``Divide and conquer: High-resolution industrial anomaly detection via memory efficient tiled ensemble,'' in \textit{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. Workshops (CVPRW)}, 2024.
 \bibitem{efron1979} B. Efron, ``Bootstrap methods: Another look at the jackknife,'' \textit{Ann. Statist.}, vol. 7, no. 1, pp. 1--26, 1979.
+\bibitem{tobin2017} J. Tobin, R. Fong, A. Ray, J. Schneider, W. Zaremba, and P. Abbeel, ``Domain randomization for transferring deep neural networks from simulation to the real world,'' in \textit{Proc. IEEE/RSJ Int. Conf. Intell. Robots Syst. (IROS)}, 2017, pp. 23--30.
 \end{thebibliography}
 
 \end{document}

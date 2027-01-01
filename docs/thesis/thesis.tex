@@ -476,7 +476,7 @@ El problema técnico de fondo es que los defectos son escasos por naturaleza. Un
 
 Los métodos de aprendizaje profundo para esta tarea han alcanzado resultados muy altos en conjuntos de referencia públicos como MVTec AD \cite{bergmann2019,bergmann2021} y VisA \cite{zou2022}, y diversas revisiones documentan su evolución en el contexto industrial \cite{liu2024}. Sin embargo, ese desempeño no se transfiere automáticamente a un producto concreto: cada objeto tiene su propia geometría, textura, iluminación y proceso de captura. MVTec AD 2 evidencia que métodos con desempeño casi perfecto en los escenarios clásicos se degradan ante defectos muy pequeños y cambios de iluminación \cite{heckler2026}. A esto se suma una pregunta abierta: si la escasez de defectos reales puede compensarse con imágenes sintéticas y en qué condiciones esas imágenes ayudan a generalizar sobre piezas reales.
 
-El caso de estudio son las tapas de hojalata de un proyecto previo del grupo con una empresa manufacturera. Se compararon cuatro métodos que aprenden de tapas normales y se añadió un bloque para estimar qué cambia al disponer de máscaras de entrenamiento. Una plataforma web permite revisar la puntuación y el mapa de cada modelo sobre la misma fotografía. El uso de imágenes sintéticas externas se planteó como una intervención posterior y separada.
+El caso de estudio son las tapas de hojalata de un proyecto previo del grupo con una empresa manufacturera. Se compararon cuatro métodos que aprenden de tapas normales y se añadió un bloque para estimar qué cambia al disponer de máscaras de entrenamiento. Una plataforma web permite revisar la puntuación y el mapa de cada modelo sobre la misma fotografía. El uso de imágenes sintéticas externas se evaluó como una intervención posterior y separada.
 
 Desde el punto de vista formativo, el proyecto integra competencias de la carrera de Computación: aprendizaje profundo, procesamiento de imágenes, ingeniería de datos, diseño experimental y desarrollo de \textit{software}. Su alcance es un prototipo validado sobre el caso de estudio, no una solución comercial certificada para su despliegue en planta.
 
@@ -508,7 +508,7 @@ Pregunta de investigación: ¿en qué medida la selección de la arquitectura y 
 
 \section{Justificación del problema}
 
-Anotar el contorno de cada defecto exige tiempo de especialistas. La disponibilidad de 563 imágenes defectuosas en entrenamiento permite estimar qué se obtiene a cambio de esa anotación. Si una arquitectura clasifica bien pero señala una zona equivocada, el inspector todavía debe buscar la falla. Por ello se evalúan por separado la decisión y la ubicación. El posible aporte de la síntesis se estudiará frente a cada referencia real con el mismo presupuesto de ajuste.
+Anotar el contorno de cada defecto exige tiempo de especialistas. La disponibilidad de 563 imágenes defectuosas en entrenamiento permite estimar qué se obtiene a cambio de esa anotación. Si una arquitectura clasifica bien pero señala una zona equivocada, el inspector todavía debe buscar la falla. Por ello se evalúan por separado la decisión y la ubicación. El aporte de la síntesis se estudia frente a cada referencia real con el mismo presupuesto de ajuste.
 
 La plataforma está dirigida al personal de control de calidad y a los ingenieros de proceso que deciden si una pieza se acepta o se rechaza. Para ellos, la visualización del mapa de anomalía añade lo que una puntuación global no ofrece: indica dónde está la región sospechosa. Así, el inspector puede verificar la decisión del modelo, descartar falsos positivos y documentar el tipo y la ubicación del defecto. Esta salida corresponde a la tarea de localización por píxel que distinguen los conjuntos de referencia industriales \cite{bergmann2021}.
 
@@ -743,11 +743,11 @@ Solapamiento a corte fijo & Descriptivo & 12 corridas de E8 en TEST \\
 Diagnóstico de escala de PatchCore & Descriptivo & 3 corridas de E1 en VAL \\
 Escasez y aumento (E2, E5) & Evaluados & 48 corridas y 12 referencias \\
 Mejoras de entrenamiento (E9) & Evaluadas & 18 corridas finales \\
-Aporte de sintéticos (E3, E4) & En ejecución & 360 pares auditados \\
+Aporte de sintéticos (E3, E4) & Evaluado & 360 pares auditados y 12 corridas finales \\
 Plataforma web & Implementada & Diez configuraciones \\
 \bottomrule
 \end{tabularx}
-\nota{Estado al 31 de diciembre de 2026.}
+\nota{Estado al 1 de enero de 2027.}
 \end{table}
 
 \subsection{Hipótesis}
@@ -860,11 +860,12 @@ El plan inicial preveía usar como base las normales reales de TRAIN. Se usaron 
 
 En E3 se comprobó que los 360 pares tienen dimensiones iguales y máscara binaria no vacía, que no hay imágenes alteradas repetidas ni idénticas a una captura real, y que cada imagen coincide con su base fuera de la máscara. El equipo revisó manualmente todas las imágenes, con revisión cruzada, y aprobó el conjunto completo antes del ajuste. No se calculó un índice de acuerdo entre revisores.
 
-En E4 se comparará DRAEM-Proyecto con DRAEM-Ref. La variante empleará un par externo en la mitad de los pasos en esperanza y usará la tapa base como objetivo de reconstrucción. Una variante mixta repartirá los pasos anómalos entre síntesis interna y externa. Para cada semilla $s$ se define
+En E4 se comparó DRAEM-Proyecto con DRAEM-Ref. La variante empleó un par externo en la mitad de los pasos en esperanza y usó la tapa base como objetivo de reconstrucción. Una variante mixta repartió los pasos anómalos entre síntesis interna y externa. Para cada semilla $s$ se define
 \begin{equation}
 \Delta_{\mathrm{sint},s}=\mathrm{AU\mbox{-}PRO}_{\mathrm{Proyecto},s}-\mathrm{AU\mbox{-}PRO}_{\mathrm{Ref},s}.
 \end{equation}
-En un contraste separado se añadirán pares a las 648 imágenes reales de U-Net y SegFormer manteniendo 4\,050 actualizaciones por semilla. Se informará la proporción de datos generados. Al fijar los pasos disminuye la exposición relativa a ejemplos reales. No hay un lote externo evaluado en este corte.
+En un contraste separado se añadieron los 360 pares a las 648 imágenes reales de U-Net y SegFormer, manteniendo 4\,050 actualizaciones por semilla. Los pares representan el 35,7\,\% de ese conjunto. Al fijar los pasos disminuye la exposición relativa a ejemplos reales.
+
 \section{Diseño experimental}
 
 La Tabla \ref{tab:experimentos} distingue las preguntas del protocolo y la extensión E8. Los resultados disponibles se identifican en la Tabla \ref{tab:estado}.
@@ -1034,7 +1035,7 @@ SSN sup. & 1,000 $\pm$ 0,000 & 0,998 $\pm$ 0,004 & 0,941 $\pm$ 0,002 & 0,316 $\p
 \nota{SSN corresponde a SuperSimpleNet. Solo SSN normal se ajustó sin defectos reales. Las seis configuraciones usaron las semillas 17, 29 y 43.}
 \end{table}
 
-U-Net y SegFormer permiten comparar dos formas de localizar defectos con máscaras reales. U-Net obtuvo el mayor AU-PRO medio (0,821). SegFormer obtuvo la mayor P-AP (0,511), próxima a la de DeepLabV3+ (0,508). El aumento de P-AP de SegFormer respecto de Dinomaly fue de 0,398. U-Net superó en 0,465 el AU-PRO medio de DRAEM-Ref. Son diferencias descriptivas entre regímenes con información de entrenamiento distinta. Ninguna de estas corridas incorporó pares sintéticos externos.
+U-Net y SegFormer permiten comparar dos formas de localizar defectos con máscaras reales. U-Net obtuvo el mayor AU-PRO medio (0,821). SegFormer obtuvo la mayor P-AP (0,511), próxima a la de DeepLabV3+ (0,508). El aumento de P-AP de SegFormer respecto de Dinomaly fue de 0,398. U-Net superó en 0,465 el AU-PRO medio de DRAEM-Ref. Son diferencias descriptivas entre regímenes con información de entrenamiento distinta. Ninguna de estas corridas incorporó pares sintéticos externos, cuyo efecto se mide en la sección \ref{sec:aportesintesis}.
 
 En SuperSimpleNet la P-AP pasó de 0,065 a 0,316 y el AU-PRO de 0,299 a 0,643. Las actualizaciones se multiplicaron por 7,36 al incluir las defectuosas. El I-AUROC de 1,000 del modo supervisado indica separación del orden de las puntuaciones. Aun así, el umbral fijado en VAL dejó pasar una tapa defectuosa en una de las corridas.
 
@@ -1136,6 +1137,35 @@ La mejora del mapa no garantiza una mejor decisión. PatchCore rechazó 25 de la
 
 El contraste evalúa la receta completa. No separa el efecto de la resolución, del aumento ni del tamaño de lote. Como TEST ya se había observado, estos valores describen una mejora posterior y no una estimación independiente.
 
+\section{Aporte de los pares sintéticos externos (E4)}
+\label{sec:aportesintesis}
+
+La Tabla \ref{tab:sinteticas} compara cada línea base con su variante entrenada con los 360 pares. Cada plan se congeló antes de medirlo y se evaluó una vez en TEST.
+
+\begin{table}[H]
+\singlespacing\footnotesize
+\caption{Resultados de E4 en TEST, línea base y variante con pares sintéticos}
+\label{tab:sinteticas}
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{@{}Xccccc@{}}
+\toprule
+Variante & I-AUROC & P-AP & AU-PRO & $\Delta$ AU-PRO (IC 95\,\%) & F1 \\
+\midrule
+DRAEM-Proyecto & 0,959 $\rightarrow$ 0,921 & 0,032 $\rightarrow$ 0,022 & 0,356 $\rightarrow$ 0,229 & $-$0,126 ($-$0,459 a 0,206) & 0,938 $\rightarrow$ 0,939 \\
+DRAEM mixta & 0,959 $\rightarrow$ 0,857 & 0,032 $\rightarrow$ 0,100 & 0,356 $\rightarrow$ 0,350 & $-$0,006 ($-$0,364 a 0,353) & 0,938 $\rightarrow$ 0,936 \\
+U-Net & 0,994 $\rightarrow$ 0,990 & 0,482 $\rightarrow$ 0,518 & 0,821 $\rightarrow$ 0,822 & 0,001 ($-$0,093 a 0,094) & 0,972 $\rightarrow$ 0,993 \\
+SegFormer & 0,983 $\rightarrow$ 0,988 & 0,511 $\rightarrow$ 0,526 & 0,798 $\rightarrow$ 0,800 & 0,002 ($-$0,067 a 0,071) & 0,989 $\rightarrow$ 0,983 \\
+\bottomrule
+\end{tabularx}
+\nota{Medias de tres semillas. DRAEM usa 17, 43 y 61. U-Net y SegFormer usan 17, 29 y 43.}
+\end{table}
+
+En DRAEM-Proyecto, $\Delta_{\mathrm{sint}}$ fue negativo en las tres semillas ($-$0,048, $-$0,281 y $-$0,050). Su intervalo incluye el cero, de modo que los datos no muestran una mejora ni demuestran un deterioro. La variante mixta quedó cerca de la referencia en AU-PRO, con resultados muy distintos entre semillas: el I-AUROC de la semilla 43 bajó a 0,624 y la P-AP de la semilla 17 subió a 0,231. El umbral siguió siendo poco útil en ambas, con 28 y 30 rechazos de las 36 decisiones sobre normales, frente a 30 de la referencia.
+
+En los segmentadores el AU-PRO no cambió. La P-AP aumentó en las seis comparaciones por semilla, pero el intervalo solo excluyó el cero en SegFormer, con una diferencia de 0,015 (de 0,010 a 0,020). U-Net pasó de 13 a 3 falsos positivos y SegFormer de 4 a 8, sin diferencias concluyentes en F1. La ganancia de E9, obtenida solo con imágenes reales, fue mayor.
+
+El contraste evalúa este conjunto de pares y esta proporción. No separa el efecto de los defectos trasplantados del de las tapas base sintéticas, y no descarta que otra síntesis resulte útil.
+
 \section{Diagnóstico de escala en PatchCore}
 
 PatchCore obtuvo la menor P-AP de las arquitecturas de E1 con un banco construido a $256\times256$. Si la resolución fuera la limitación principal, procesar la imagen por partes debería mejorar sus mapas. La Tabla \ref{tab:windows} compara en VAL la vista completa con cuatro ventanas solapadas, con los mismos pesos.
@@ -1196,7 +1226,7 @@ La ventaja de especificidad de Dinomaly frente a EfficientAD-S fue de 5,6 puntos
 
 \subsection{Alcance de las hipótesis}
 
-Al comparar la última referencia de cada método en \textit{bottle} con la media de E1 se obtuvo $\tau_b=0{,}707$ para I-AUROC, con tres métodos empatados en la referencia. En AU-PRO hubo cuatro inversiones de seis pares y $\tau_b=-0{,}333$. El cambio de orden es descriptivo. H1 exige además intervalos pareados de las métricas primarias, que no se deducen de los errores binarios. H3 no se apoya, porque la interacción entre arquitectura y fracción de normales no fue significativa (sección \ref{sec:escasez}). H2 requiere el contraste de síntesis.
+Al comparar la última referencia de cada método en \textit{bottle} con la media de E1 se obtuvo $\tau_b=0{,}707$ para I-AUROC, con tres métodos empatados en la referencia. En AU-PRO hubo cuatro inversiones de seis pares y $\tau_b=-0{,}333$. El cambio de orden es descriptivo. H1 exige además intervalos pareados de las métricas primarias, que no se deducen de los errores binarios. H3 no se apoya, porque la interacción entre arquitectura y fracción de normales no fue significativa (sección \ref{sec:escasez}). H2 tampoco se apoya, porque el intervalo de $\Delta_{\mathrm{sint}}$ no es positivo (sección \ref{sec:aportesintesis}).
 
 \section{Costo computacional (E6)}
 
@@ -1230,11 +1260,13 @@ Las medianas de latencia de U-Net fueron 7,11, 40,95 y 32,31 ms entre corridas. 
 
 Se registraron cuatro desviaciones principales respecto del protocolo en las líneas base. Primera, Dinomaly se entrenó en FP32, porque con precisión mixta FP16 la pérdida divergió en la referencia pública. Segunda, DRAEM-Ref usó la semilla 61 en lugar de la 29: esta divergió a valores no numéricos en dos intentos independientes, mientras que las semillas 17 y 43 convergieron. La semilla de reemplazo se fijó antes de observar sus resultados, y se repitieron el preflight, la referencia pública y las tres semillas de DRAEM. Tercera, el entorno se congeló con un archivo de bloqueo y no con una imagen Docker. Cuarta, la partición conservó la división de la versión 4 de Roboflow, con un grupo por imagen de origen.
 
+En E4, las tapas base de los pares son sintéticas y no normales reales de TRAIN (sección \ref{sec:sintesis}). Con tres semillas y la variabilidad de DRAEM, el contraste de H2 solo habría detectado diferencias grandes. TEST ya se había observado cuando se evaluaron estas variantes.
+
 E8 y E9 ampliaron el alcance del protocolo. E9 se diseñó tras observar TEST, por lo que sus mejoras requieren confirmación con una captura independiente. En E6 se midió la latencia durante la evaluación final en TEST en lugar de VAL. No se usaron esos tiempos para ajustar los modelos.
 
 La fecha del 12 de julio aparece en TRAIN, VAL y TEST. Todas las normales de VAL y TEST proceden de ese día. La agrupación por fecha permite describir los errores, pero ninguna fecha de TEST está ausente de TRAIN. La independencia por pieza tampoco puede verificarse y la ausencia de anotación se interpretó como normalidad. La revisión cruzada entre compañeros abarcó aproximadamente 100 normales, sin un registro de cuáles ni un índice de concordancia. Se requiere una nueva sesión independiente para estimar transferencia a otras condiciones.
 
-El principal resultado es la distancia entre ordenar imágenes por riesgo y delinear una falla. Aumentar la resolución efectiva de PatchCore sin reconstruir su banco no la redujo. Construir el banco a 512 píxeles elevó su AU-PRO de 0,194 a 0,362, a costa de más rechazos de tapas normales. En futuras comparaciones conviene revisar primero en VAL la alineación de las máscaras y la respuesta en bordes. El desempeño de los segmentadores respalda el valor práctico de disponer de máscaras bajo las condiciones estudiadas. La contribución de la síntesis externa sigue abierta.
+El principal resultado es la distancia entre ordenar imágenes por riesgo y delinear una falla. Aumentar la resolución efectiva de PatchCore sin reconstruir su banco no la redujo. Construir el banco a 512 píxeles elevó su AU-PRO de 0,194 a 0,362, a costa de más rechazos de tapas normales. En futuras comparaciones conviene revisar primero en VAL la alineación de las máscaras y la respuesta en bordes. El desempeño de los segmentadores respalda el valor práctico de disponer de máscaras bajo las condiciones estudiadas. Los pares sintéticos externos no mejoraron el AU-PRO de ninguno de los tres modelos evaluados.
 
 % ============================ CAPÍTULO 4 =============================
 % \capitulo{Conclusiones y recomendaciones}
