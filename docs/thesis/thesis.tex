@@ -480,7 +480,7 @@ El caso de estudio son las tapas de hojalata de un proyecto previo del grupo con
 
 Desde el punto de vista formativo, el proyecto integra competencias de la carrera de Computación: aprendizaje profundo, procesamiento de imágenes, ingeniería de datos, diseño experimental y desarrollo de \textit{software}. Su alcance es un prototipo validado sobre el caso de estudio, no una solución comercial certificada para su despliegue en planta.
 
-El Capítulo 2 describe los datos, el protocolo y la plataforma. El Capítulo 3 presenta los resultados de detección, localización, robustez y costo, así como los límites de la comparación.
+El Capítulo 2 describe los datos, el protocolo y la plataforma. El Capítulo 3 presenta los resultados de detección, localización, robustez y costo, así como los límites de la comparación. El Capítulo 4 reúne las conclusiones y las recomendaciones.
 
 \section{Descripción del problema}
 
@@ -1269,12 +1269,24 @@ La fecha del 12 de julio aparece en TRAIN, VAL y TEST. Todas las normales de VAL
 El principal resultado es la distancia entre ordenar imágenes por riesgo y delinear una falla. Aumentar la resolución efectiva de PatchCore sin reconstruir su banco no la redujo. Construir el banco a 512 píxeles elevó su AU-PRO de 0,194 a 0,362, a costa de más rechazos de tapas normales. En futuras comparaciones conviene revisar primero en VAL la alineación de las máscaras y la respuesta en bordes. El desempeño de los segmentadores respalda el valor práctico de disponer de máscaras bajo las condiciones estudiadas. Los pares sintéticos externos no mejoraron el AU-PRO de ninguno de los tres modelos evaluados.
 
 % ============================ CAPÍTULO 4 =============================
-% \capitulo{Conclusiones y recomendaciones}
-%
+\capitulo{Conclusiones y recomendaciones}
+
+% Instrucciones de la plantilla para las conclusiones y recomendaciones.
 % En esta sección describirá la importancia del trabajo desarrollado, las fortalezas y las debilidades. Debe explicar lo que los resultados significan, la importancia respecto a otros trabajos realizados. Las implicaciones de este trabajo y los posibles trabajos futuros. \resaltar{(Máximo 800 palabras para el capítulo 4)}
 %
-% \section{Conclusiones}
-%
+Este trabajo aporta una medición controlada de la distancia entre decidir si una tapa es defectuosa y mostrar dónde está el defecto. Su principal fortaleza es la trazabilidad: las particiones, los umbrales y los planes de evaluación se fijaron antes de cada medición, todas las configuraciones se repitieron con tres semillas y los resultados negativos se informaron. Su principal debilidad es el alcance de la prueba, que contiene solo 12 tapas normales y fechas de captura presentes también en el entrenamiento.
+
+\section{Conclusiones}
+
+Tras desarrollar las fases del proyecto se obtienen las siguientes conclusiones, ordenadas según los objetivos específicos y cerradas con el objetivo general:
+
+\begin{itemize}[leftmargin=2cm]
+  \item \textbf{Conjunto de datos.} Se consolidó un conjunto de 848 fotografías reales con máscaras por píxel y particiones congeladas, y se generaron 360 pares sintéticos que el equipo revisó de forma manual y cruzada. El conjunto permite comparar métodos en igualdad de condiciones. Las normales son escasas y la independencia por pieza no puede verificarse, por lo que no representa la frecuencia de defectos en planta.
+  \item \textbf{Evaluación de arquitecturas.} Los cuatro métodos entrenados con tapas normales ordenaron bien las imágenes por riesgo (I-AUROC de 0,959 a 0,997), pero localizaron mal los defectos (P-AP de hasta 0,113). Las máscaras de entrenamiento elevaron la P-AP a 0,511 y el AU-PRO a 0,821. Sin cambiar las arquitecturas, una mayor resolución con aumento de datos llevó a U-Net a 0,664 y 0,912. Los pares sintéticos no mejoraron el AU-PRO de DRAEM, U-Net ni SegFormer. H2 y H3 no se apoyan. Para H1 se observó un cambio de orden en AU-PRO respecto de MVTec AD, sin los intervalos que exige su criterio.
+  \item \textbf{Plataforma de inspección.} Se implementó una aplicación web que integra las diez configuraciones y muestra, para una misma fotografía, la decisión y el mapa de cada modelo. La plataforma demuestra la integración técnica. Su utilidad para el personal de inspección no se midió.
+  \item \textbf{Objetivo general.} La plataforma detecta y localiza anomalías en las tapas estudiadas. En estas pruebas, las mayores mejoras del mapa se obtuvieron con máscaras reales y con las variantes de mayor resolución, y no con las imágenes sintéticas evaluadas. Un I-AUROC alto no basta para elegir un modelo: la selección debe considerar también la localización y los rechazos de tapas normales.
+\end{itemize}
+
 % Las conclusiones siempre tienen que estar respaldadas por los resultados obtenidos en el trabajo y deben referirse a los objetivos planteados al inicio del proyecto.
 %
 % La redacción debe ser puntual y cada conclusión debe estar separada por un ítem para lograr que su lector conecte cada una de ellas con sus objetivos.
@@ -1293,8 +1305,19 @@ El principal resultado es la distancia entre ordenar imágenes por riesgo y deli
 % En el caso que sea un proyecto inter/multidisciplinario, las conclusiones siempre tienen que estar respaldadas por los resultados obtenidos en el trabajo a nivel global y de manera específica (las conclusiones relacionadas a su disciplina), y tienen que referirse tanto a los objetivos generales como a los específicos planteados al inicio del proyecto.
 % \end{destacado}
 %
-% \section{Recomendaciones}
-%
+\section{Recomendaciones}
+
+A partir de los resultados y de las limitaciones descritas en la sección \ref{sec:limitaciones} se recomienda:
+
+\begin{itemize}[leftmargin=2cm]
+  \item \textbf{Confirmar con una captura nueva.} Reservar una sesión completa, con más tapas normales e identificadores de pieza, y evaluar en ella las variantes de E9 sin volver a ajustarlas. Estas se diseñaron después de observar TEST.
+  \item \textbf{Elegir el punto de operación con la empresa.} Fijar el umbral según el costo de dejar pasar un defecto y el de rechazar una tapa buena. U-Net con mayor resolución redujo los falsos positivos de 13 a 4, pero sumó 6 falsos negativos.
+  \item \textbf{Priorizar SegFormer y UPerNet a 512 píxeles como candidatos.} Acumularon un error en 261 decisiones y dos errores en 261, respectivamente. Conviene incorporarlos a la plataforma, que hoy usa las líneas base, una vez confirmados.
+  \item \textbf{Invertir en anotación real.} Anotar con doble revisión independiente y medir el acuerdo permitiría saber qué parte del error de contorno proviene de las máscaras de referencia.
+  \item \textbf{Replantear la síntesis antes de ampliarla.} Comparar bases reales y sintéticas por separado, variar la proporción de pares y probar su aporte cuando haya pocas defectuosas reales. Usar más semillas en DRAEM, cuya variación limitó el contraste.
+  \item \textbf{Evaluar la plataforma con inspectores.} Medir el tiempo de revisión, los aciertos y la utilidad del mapa en condiciones de trabajo antes de considerar su uso en línea.
+\end{itemize}
+
 % En esta sección se escriben las recomendaciones o trabajos que se recomiendan realizar en el futuro. Puede incluir aspectos que no fueron abordados por usted debido a elementos de factibilidad, pero que sabe que siguen presentes en su fenómeno de estudio y otros investigadores deberían abordarlos.
 %
 % Arme un párrafo base y breve que indique que tras culminar lo planificado en la propuesta se obtienen las siguientes recomendaciones primordiales.
